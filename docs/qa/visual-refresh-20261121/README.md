@@ -89,7 +89,7 @@
 - 記分板：隊名前加上六隊的隊色標記（手機寬度為隊色短條），進攻方比分下方加隊色底線、防守方比分略淡；比分與局數改用類轉播的窄體數字字型（Windows 的 Bahnschrift，其他系統退回原字型）；局數加上上下半局箭頭（PR #16）。
 - 與現任比較：現任卡片改為淡底的基準樣式，差距為正的第一候選加綠色上緣與綠框，差距數字加大（PR #16）。
 - 圖示：卡片標題加上淺橘底圓角徽章圖示，情境設定欄位加上單色線條圖示；以 CSS 遮罩實作，不新增檔案，配色以淺色主題為主（PR #16）。README 首圖同步更新。
-- 驗證：`test_app_state` 133 項、`test_lineup` 46 項通過；乾淨工作樹 `scripts/run_ci.py --require-no-raw` 通過；`browser_closeout`、`browser_multiday` 對線上站通過；稽核腳本在 320–1920 px × 淺色／深色下無新增問題；線上站以瀏覽器實際操作三個入口，主控台無錯誤。Safari 未測。
+- 驗證：`test_app_state` 133 項、`test_lineup` 46 項通過；乾淨工作樹 `scripts/run_ci.py --require-no-raw` 通過；`browser_closeout`、`browser_multiday` 對線上站通過；稽核腳本在 320–1920 px × 淺色／深色下無新增問題；線上站以瀏覽器實際操作三個入口，主控台無錯誤。11/29 由使用者以 iPhone Safari 實機確認圖示、隊色記分板、比較卡、版面寬度與單日分析圓點顯示正常（未用自動化 WebKit 測試）。
 
 ## 未處理（留待後續）
 
