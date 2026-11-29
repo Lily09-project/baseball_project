@@ -4,6 +4,7 @@
 [![網站](https://img.shields.io/badge/%E7%B6%B2%E7%AB%99-GitHub%20Pages-1e3a8a)](https://lily09-project.github.io/baseball_project/)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776AB)](requirements.txt)
 [![資料](https://img.shields.io/badge/%E8%B3%87%E6%96%99-%E4%B8%AD%E8%81%B7%202024%E2%80%932026-d97706)](資料來源.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > 比賽打到關鍵打席，該讓現任打者續打、派代打，還是換投？
 > 這個網站用中職公開資料，在**同一個局勢**下比較每位候選人選，回答教練最需要的三個問題：**差多少？誰接守？憑什麼？**
@@ -288,7 +289,7 @@ python -m unittest discover -s tests     # 完整 Python：先依 CI 說明設�
 
 詳細下載位置與欄位說明見 [資料來源.md](資料來源.md)。
 
-本專案的程式碼目前沒有附開源授權條款（沒有 `LICENSE` 檔），如需使用請先透過 [Issue](https://github.com/Lily09-project/baseball_project/issues) 聯繫維護者。資料的使用依上表各來源的授權。
+本專案的程式碼以 [MIT 授權](LICENSE) 釋出，可自由使用、修改與散布，但須保留著作權與授權聲明。MIT 授權只涵蓋本專案自己的程式碼與文件；逐球資料、守位資料與中華職棒官網內容不在此授權範圍內，使用時依上表各來源的授權。
 
 ## 團隊與競賽
 
