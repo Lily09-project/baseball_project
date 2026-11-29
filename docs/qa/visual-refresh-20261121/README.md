@@ -91,6 +91,13 @@
 - 圖示：卡片標題加上淺橘底圓角徽章圖示，情境設定欄位加上單色線條圖示；以 CSS 遮罩實作，不新增檔案，配色以淺色主題為主（PR #16）。README 首圖同步更新。
 - 驗證：`test_app_state` 133 項、`test_lineup` 46 項通過；乾淨工作樹 `scripts/run_ci.py --require-no-raw` 通過；`browser_closeout`、`browser_multiday` 對線上站通過；稽核腳本在 320–1920 px × 淺色／深色下無新增問題；線上站以瀏覽器實際操作三個入口，主控台無錯誤。11/29 由使用者以 iPhone Safari 實機確認圖示、隊色記分板、比較卡、版面寬度與單日分析圓點顯示正常（未用自動化 WebKit 測試）。
 
+## 11/29 後續：隊色延伸、GitHub 安全設定與 README 截圖
+
+- 單日分析的比賽標題與「選擇比賽」清單，隊名前加上與記分板相同的隊色小方塊（裝飾用，螢幕閱讀器略過），隊色設定改為全站共用；價值分數徽章加細亮邊與陰影；代打評估表滑過候選列時左側出現細藍線（PR #19）。
+- GitHub 儲存庫開啟 secret scanning 與 push protection；`main` 設分支保護：須 `offline-checks` 通過才能合併，禁止 force push 與刪除，不要求審查，管理員可覆寫。PR #18、#19 都在分支保護下通過檢查後合併。
+- README 的 4/1 當日總覽與 7/29 代打後接守兩張截圖以線上網站重新截圖，反映隊色記分板與圖示（首頁評估截圖已於 11/28 更新）。
+- 驗證：`test_app_state` 133 項、`test_lineup` 46 項、`browser_closeout`、`browser_multiday`、`check_repository` 通過；稽核腳本在 320–1920 px × 淺色／深色下無新增問題；28 張截圖前後比對，只有單日分析標題、比賽清單與分數徽章欄位改變；線上站以瀏覽器確認隊色與記分板一致、主控台無錯誤。
+
 ## 未處理（留待後續）
 
 - 4 支 2026 研究稽核腳本（`audit_2026_replay_roster`、`audit_cross_game_bullpen_2026`、`audit_replay_model`、`evaluate_2026_holdout`）目前沒有文件引用，但時間較新，可能仍在使用，先保留。
