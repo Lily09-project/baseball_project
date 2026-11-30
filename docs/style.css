@@ -1519,7 +1519,14 @@ table.t td { border-bottom-color: var(--rf-line); }
 }
 .evaluation-guide-copy { min-width: 0; }
 .evaluation-guide-copy h2 { font-size: clamp(21px, 2.2vw, 28px); line-height: 1.35; }
-#customEmptyGuide .demo-entry { display: grid; justify-items: start; gap: 10px; margin-top: 16px; }
+#customPanel .demo-entry {
+  gap: 6px 10px;
+  margin-top: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--section-line);
+}
+#customPanel .demo-entry p { flex-basis: 8rem; }
+#customPanel .demo-entry .btn-demo { flex: none; padding-inline: 12px; }
 .evaluation-guide-field {
   position: relative;
   display: grid;

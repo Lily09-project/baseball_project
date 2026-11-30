@@ -35,6 +35,30 @@ async function navigationWhileLoading(context) {
   } finally {finish();await page.close();}
 }
 
+async function mobileDemo(context) {
+  const page = await context.newPage();
+  try {
+    await page.setViewportSize({width, height:640});
+    await page.goto(base);
+    const demo = page.locator('#demoBtn:enabled');
+    await demo.waitFor();
+    const bounds = await demo.boundingBox();
+    assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 640,
+      'the demo button must be visible on initial load without scrolling');
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+    await demo.press('Enter');
+    await page.locator('#resultBody .scoreboard').waitFor();
+    assert.equal(await page.locator('#resultBody .sb-inning').innerText(), '8\n局上');
+    await page.waitForFunction(() => document.activeElement.id === 'result');
+    assert.equal(await page.locator('#resultBody .scoreboard').isVisible(), true);
+    await page.locator('.result-return').click();
+    assert.equal(new URL(page.url()).hash, '#workspace');
+    await assertFits(page);
+  } finally {
+    await page.close();
+  }
+}
+
 async function evaluation(page) {
   await page.goto(base);
   const evaluate = page.locator('#evalBtn');
@@ -343,6 +367,7 @@ async function main() {
     context.on('page',opened=>opened.on('pageerror',e=>errors.push(e.message)));
     page.on('pageerror',e=>errors.push(e.message));
     await navigationWhileLoading(context);
+    if (width < 500) await mobileDemo(context);
     await evaluation(page);
     await lineup(context);
     await substitutionPersistence(browser);
