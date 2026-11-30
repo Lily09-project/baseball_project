@@ -36,6 +36,7 @@ jobs:
   browser-regression:
     if: github.event_name == 'pull_request'
     # Keep the runner within the platforms supported by the pinned Playwright release.
+    # 1.56.1 WebKit crashed on Linux after long replay history navigation (also on main); 1.65.0 does not.
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
@@ -53,7 +54,7 @@ jobs:
         env:
           BASEBALL_QA_BROWSER: ${{ matrix.browser }}
         run: |
-          npm install --prefix "$RUNNER_TEMP/baseball-browser" --no-save --package-lock=false --ignore-scripts playwright-core@1.56.1
+          npm install --prefix "$RUNNER_TEMP/baseball-browser" --no-save --package-lock=false --ignore-scripts playwright-core@1.65.0
           node "$RUNNER_TEMP/baseball-browser/node_modules/playwright-core/cli.js" install --with-deps "$BASEBALL_QA_BROWSER"
       - name: Verify mobile evaluation and historical replay
         env:
