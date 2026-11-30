@@ -12,11 +12,21 @@ async function checkCatalogRetry(browser) {
   const {game,pa,decision}=april.case;
   const url=new URL(base);
   url.search=new URLSearchParams({replay:april.date,game,pa,decision});
-  let requests=0;
+  let requests=0, releaseModel;
+  const modelGate=new Promise(resolve=>{releaseModel=resolve;});
   try {
+    await page.route('**/data/model.json',async route=>{
+      await modelGate;
+      await route.continue();
+    });
     await page.route('**/data/replay/dates.json',route=>
       ++requests===1?route.fulfill({status:503}):route.continue());
+    const failedCatalogue=page.waitForResponse(
+      response=>response.url().endsWith('/data/replay/dates.json')&&response.status()===503,
+      {timeout:8000});
     await page.goto(url.href);
+    await failedCatalogue;
+    releaseModel();
     await page.getByText('暫時無法確認分享日期，請重新載入日期。').waitFor({timeout:8000});
     assert.equal(page.url(),url.href);
     assert.equal(requests,1);
@@ -26,8 +36,11 @@ async function checkCatalogRetry(browser) {
     assert.equal(await page.locator('[data-reveal-outcome]').evaluate(el=>el.open),false);
     assert.equal(page.url(),url.href);
     assert.equal(requests,2);
-    console.log('Passed recovery of a valid replay link after a temporary date catalogue failure');
-  } finally {await page.close();}
+    console.log('Passed early date catalogue request and recovery of a valid replay link after a temporary failure');
+  } finally {
+    releaseModel();
+    await page.close();
+  }
 }
 
 async function checkReplayHistory(browser) {

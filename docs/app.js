@@ -333,7 +333,7 @@ async function loadDemo() {
   if (!selectByLabel('#oppPitcher', DEMO.pitcher) || !selectByLabel('#dueBatter', DEMO.batter)) { status.textContent = '示範情境的球員不在目前名單，已帶入局面，請自行選擇投打人選。'; return; }
   if (!selectByLabel('#duePos', POS.DH)) return;
   status.textContent='8 局上 統一 1：2 富邦，一出局二壘有人';
-  await evaluateCustom();
+  await evaluateCustom({focusResult:true});
 }
 // 連投天數目前不開放設定；引擎與 API 的 streaks 欄位保留，傳空物件代表沒有連投
 
@@ -394,17 +394,22 @@ const reasonText = items => playerText(items.filter(i => i.good !== null).map(i 
 
 /* ---------------- 初始化 ---------------- */
 async function init() {
+  // The replay catalogue has its own batch and does not need the current model.
+  const openingReplay = replayLocation();
+  const catalogue = openingReplay ? loadReplayDates() : null;
+  let metaResponse;
   try {
     // GitHub Pages 只有靜態檔，不先探測 API，避免每次載入多一次 404
     if (/\.github\.io$/i.test(location.hostname)) throw 0;
-    const r = await fetchTimed("api/meta");
-    if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw 0;
+    metaResponse = await fetchTimed("api/meta");
+    if (!metaResponse.ok || !(metaResponse.headers.get("content-type") || "").includes("json")) throw 0;
   } catch {
     STATIC = true;
     await Engine.load();
     document.body.classList.add("static");
   }
-  const meta = await api("api/meta");
+  const meta = STATIC ? await api("api/meta") : await metaResponse.json();
+  if (meta.error) throw new Error(meta.error);
   S.teams = meta.teams;S.batch_id=meta.batch_id;
   if(meta.runtime){
     if(!Number.isInteger(meta.runtime.season)||!/^\d{4}-\d{2}-\d{2}$/.test(meta.runtime.history_date))throw Error('年度設定無效');
@@ -443,7 +448,6 @@ async function init() {
   }});
   loadPrefSettings();
   renderState();
-  await refreshCustom();
   $('#presetSave').onclick=saveHistoryPreset;$('#presetLoad').onclick=loadHistoryPreset;$('#presetClear').onclick=clearHistoryPreset;
   // Historical scope has its own team selection, never the current user's team.
   $('#reviewTeam').innerHTML = opts; $('#reviewTeam').value = S.teams[0] || '';
@@ -484,7 +488,7 @@ async function init() {
   $$('[data-entry]').forEach(b=>b.onclick=()=>selectAudienceEntry(b.dataset.entry));
   bindMotion();
   window.addEventListener('popstate', restoreReplayLocation);
-  if (replayLocation()) await restoreReplayLocation();
+  if (openingReplay) await restoreReplayLocation(undefined, catalogue);
   else await selectAudienceEntry('general');
   $$('.entry-nav [data-entry], .feature-nav [data-page]').forEach(button=>button.disabled=false);
 }
@@ -755,7 +759,7 @@ async function showFeaturePage(page, sub, {fromLocation=false} = {}) {
   window.scrollTo({top:0,behavior:'auto'});
 }
 let replayLocationGeneration=0;
-async function restoreReplayLocation(event) {
+async function restoreReplayLocation(event, catalogue) {
   const target=replayLocation();
   const screen=window.history.state?.replayScreen;
   const reviewSub=screen?.page==='review'&&screen.sub==='replay'?'replay':'season';
@@ -786,7 +790,7 @@ async function restoreReplayLocation(event) {
     }
     return;
   }
-  await loadReplayDates();
+  await (catalogue ?? loadReplayDates());
   if (token!==replayLocationGeneration||navigation!==featureGeneration) return;
   const knownDate=setHistoryDate(target.replay);
   if (knownDate && !target.pa && !target.game && !target.decision) {
@@ -1231,7 +1235,7 @@ function renderBench(reset) {
   else if(focusGroup)Array.from(box.querySelectorAll('button[data-group]')).find(b=>b.dataset.group===focusGroup)?.focus({preventScroll:true});
 }
 
-async function evaluateCustom() {
+async function evaluateCustom({focusResult} = {}) {
   if(currentPage()==='review')return;
   if (!S.ready) return;
   clearResult();
@@ -1270,10 +1274,10 @@ async function evaluateCustom() {
       next_batters: nb, pen: selectedBullpen(),
       pitch_count: +$("#pitchCount").value || 0, starter: S.starter, ...prefSettings(), streaks: {} };
   }
-  await run(() => api("api/evaluate", body), S.view);
+  await run(() => api("api/evaluate", body), S.view, {focusResult});
 }
 
-async function run(fn, view, {focusTab,focusControl} = {}) {
+async function run(fn, view, {focusTab,focusControl,focusResult} = {}) {
   const token = ++runGeneration;
   resultInputKey=S.mode==='custom'?evaluationKey():null;
   const btn = $("#evalBtn");
@@ -1299,8 +1303,12 @@ async function run(fn, view, {focusTab,focusControl} = {}) {
       (control&&!control.disabled?control:$('#replayPaPosition'))?.focus();
     }
     else if (focusTab) $(`#resultBody .tabs [data-t="${focusTab}"]`)?.focus();
-    else if (window.matchMedia("(max-width: 1000px)").matches) $("#result").scrollIntoView({ block: "start" });
-    else window.scrollTo({ top: 0, behavior: "auto" });
+    else {
+      const resultRegion = $("#result");
+      if (focusResult) resultRegion.focus({preventScroll:true});
+      if (window.matchMedia("(max-width: 1000px)").matches) resultRegion.scrollIntoView({block:"start"});
+      else window.scrollTo({top:0,behavior:"auto"});
+    }
   } catch (e) {
     if (token !== runGeneration) return;
     S.last = null;
@@ -1308,12 +1316,13 @@ async function run(fn, view, {focusTab,focusControl} = {}) {
     if(e.code==='BATCH_MISMATCH'){
       box.innerHTML='<div class="err-box" role="alert">資料與模型批次不同，請重新載入完整版本。<button class="retry">重新載入頁面</button></div>';
       box.querySelector('.retry').onclick=()=>location.reload();
+      if(focusResult)box.querySelector('.retry').focus();
     } else {
       const reason=/[一-鿿]/.test(e?.message||'')?esc(e.message):'';
       box.innerHTML = `<div class="err-box" role="alert">評估未完成${reason?'：'+reason:'，請重試'}。<button class="retry">重新評估</button></div>`;
       const retry = box.querySelector('.retry');
-      retry.onclick = () => run(fn, view, {focusTab,focusControl});
-      if(focusTab||focusControl)retry.focus?.();
+      retry.onclick = () => run(fn, view, {focusTab,focusControl,focusResult});
+      if(focusTab||focusControl||focusResult)retry.focus?.();
     }
   } finally {
     if (token === runGeneration) { btn.disabled = !S.ready; btn.innerHTML = uiIcon("compare") + "評估"; }
@@ -2364,7 +2373,8 @@ async function showDetail(batter, pitcher, tr, updateComparison = true) {
   }
 }
 
-init().catch((e) => {
+init().catch(() => {
+  $("#demoStatus").textContent = "資料尚未載入，請確認連線後重新整理。";
   $("#emptyState").innerHTML = `<div class="err-box" role="alert">資料尚未載入，請確認連線後重試。<button class="retry">重新載入頁面</button></div>`;
   $("#emptyState .retry").onclick = () => location.reload();
 });
