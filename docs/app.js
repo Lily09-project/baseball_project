@@ -394,17 +394,22 @@ const reasonText = items => playerText(items.filter(i => i.good !== null).map(i 
 
 /* ---------------- 初始化 ---------------- */
 async function init() {
+  // The replay catalogue has its own batch and does not need the current model.
+  const openingReplay = replayLocation();
+  const catalogue = openingReplay ? loadReplayDates() : null;
+  let metaResponse;
   try {
     // GitHub Pages 只有靜態檔，不先探測 API，避免每次載入多一次 404
     if (/\.github\.io$/i.test(location.hostname)) throw 0;
-    const r = await fetchTimed("api/meta");
-    if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw 0;
+    metaResponse = await fetchTimed("api/meta");
+    if (!metaResponse.ok || !(metaResponse.headers.get("content-type") || "").includes("json")) throw 0;
   } catch {
     STATIC = true;
     await Engine.load();
     document.body.classList.add("static");
   }
-  const meta = await api("api/meta");
+  const meta = STATIC ? await api("api/meta") : await metaResponse.json();
+  if (meta.error) throw new Error(meta.error);
   S.teams = meta.teams;S.batch_id=meta.batch_id;
   if(meta.runtime){
     if(!Number.isInteger(meta.runtime.season)||!/^\d{4}-\d{2}-\d{2}$/.test(meta.runtime.history_date))throw Error('年度設定無效');
@@ -443,7 +448,6 @@ async function init() {
   }});
   loadPrefSettings();
   renderState();
-  await refreshCustom();
   $('#presetSave').onclick=saveHistoryPreset;$('#presetLoad').onclick=loadHistoryPreset;$('#presetClear').onclick=clearHistoryPreset;
   // Historical scope has its own team selection, never the current user's team.
   $('#reviewTeam').innerHTML = opts; $('#reviewTeam').value = S.teams[0] || '';
@@ -484,7 +488,7 @@ async function init() {
   $$('[data-entry]').forEach(b=>b.onclick=()=>selectAudienceEntry(b.dataset.entry));
   bindMotion();
   window.addEventListener('popstate', restoreReplayLocation);
-  if (replayLocation()) await restoreReplayLocation();
+  if (openingReplay) await restoreReplayLocation(undefined, catalogue);
   else await selectAudienceEntry('general');
   $$('.entry-nav [data-entry], .feature-nav [data-page]').forEach(button=>button.disabled=false);
 }
@@ -755,7 +759,7 @@ async function showFeaturePage(page, sub, {fromLocation=false} = {}) {
   window.scrollTo({top:0,behavior:'auto'});
 }
 let replayLocationGeneration=0;
-async function restoreReplayLocation(event) {
+async function restoreReplayLocation(event, catalogue) {
   const target=replayLocation();
   const screen=window.history.state?.replayScreen;
   const reviewSub=screen?.page==='review'&&screen.sub==='replay'?'replay':'season';
@@ -786,7 +790,7 @@ async function restoreReplayLocation(event) {
     }
     return;
   }
-  await loadReplayDates();
+  await (catalogue ?? loadReplayDates());
   if (token!==replayLocationGeneration||navigation!==featureGeneration) return;
   const knownDate=setHistoryDate(target.replay);
   if (knownDate && !target.pa && !target.game && !target.decision) {

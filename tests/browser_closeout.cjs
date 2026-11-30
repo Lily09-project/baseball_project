@@ -48,7 +48,7 @@ async function mobileDemo(context) {
     assert.equal(await page.evaluate(() => window.scrollY), 0);
     await demo.press('Enter');
     await page.locator('#resultBody .scoreboard').waitFor();
-    assert.equal(await page.locator('#resultBody .sb-inning').innerText(), '8\n局上');
+    assert.equal((await page.locator('#resultBody .sb-inning').innerText()).trim(), '8\n局上');
     await page.waitForFunction(() => document.activeElement.id === 'result');
     assert.equal(await page.locator('#resultBody .scoreboard').isVisible(), true);
     await page.locator('.result-return').click();
