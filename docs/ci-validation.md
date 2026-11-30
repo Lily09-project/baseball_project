@@ -39,7 +39,7 @@ Python 測試分兩份清單，都在 `scripts/run_ci.py`：`FIXTURE_TESTS` 在�
 
 ## 異常瀏覽器測試
 
-GitHub PR 另以 Playwright 1.56.1 在 Chromium 與 WebKit 跑以下兩支腳本。使用相同的本機靜態站驗證手機示範、名單、逐打席分享連結及重試。Playwright WebKit 驗收仍與 iPhone Safari 實機紀錄分開。
+GitHub PR 另於 Ubuntu 24.04 使用 Playwright 1.56.1，在 Chromium 與 WebKit 跑以下兩支腳本。使用相同的本機靜態站驗證手機示範、名單、逐打席分享連結及重試。Playwright WebKit 驗收仍與 iPhone Safari 實機紀錄分開。
 
 換打、換投、兩分頁名單保存和回放有共用的瀏覽器驗收腳本。先依 [README](../README.md) 啟動靜態站或 API，再用已安裝 Playwright 的 Node 環境執行：
 

@@ -35,7 +35,8 @@ jobs:
 
   browser-regression:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    # Keep the runner within the platforms supported by the pinned Playwright release.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
       fail-fast: false
