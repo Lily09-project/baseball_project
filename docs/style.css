@@ -1721,3 +1721,41 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
 /* 頁尾：品牌名稱與較清楚的分隔 */
 .site-footer { border-top-color: var(--rf-line); }
 .site-footer > p::before { content: "一球兩面" / ""; margin-inline-end: .7em; font-weight: 700; color: var(--text); }
+
+/* ---------- 12/01 視覺系統整理：候選列瘦身、顏色角色、字級與數字字型 ---------- */
+:root {
+  --font-num: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", sans-serif;
+  --act-mark: #475569;           /* 實際換人：中性石板灰（橘色只留給品牌與裝飾） */
+  --act-mark-soft: #eef2f6;
+}
+:root[data-theme="dark"] { --act-mark: #cbd5e1; --act-mark-soft: #273042; }
+
+/* 1. 候選列：預覽代打、季成績與對戰、樣本與數據排成同一列，展開時才佔滿整行 */
+.ncell .row-tools { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 12px; row-gap: 0; margin-top: 4px; white-space: normal; }
+.ncell .row-tools:empty { display: none; }
+.ncell .row-tools > details { flex: 0 0 auto; min-width: 0; margin: 0; }
+.ncell .row-tools > details[open] { flex-basis: 100%; }
+.ncell .row-tools > details > summary { min-height: 36px; padding: 6px 0; }
+@media (pointer: coarse) { .ncell .row-tools > details > summary { min-height: 44px; } }
+.ncell .reasons { margin-top: 6px; }
+
+/* 2. 顏色角色：藍＝可操作、橘＝品牌與裝飾、綠／紅＝比現任好／差、灰＝實際發生的調度 */
+.bt-mark.act { background: var(--act-mark) !important; }
+.bt-event .is-act { color: var(--act-mark); }
+.bt-event[aria-pressed="true"] { border-color: var(--act-mark) !important; background: var(--act-mark-soft) !important; }
+
+/* 3. 字級收斂為 12／14／16／20／28；重要數字統一用記分板的數字字型 */
+.evaluation-nav a, .mini-actions button, .bench-toggle-all, .out-setting output, .site-footer > p, .site-info-body p,
+.data-scope, .quick-gap, .candidate-chart-name, .sb-pitcher .mut, details > summary, .pinch-hit-preview p,
+.compare-limit, .card-b > p.mut, .compare-chips button, a.player-official, .btn-demo { font-size: 14px; }
+.card-h > :is(h2, h3), .decision-fast-read > h2 { font-size: 16px; }
+.reco h3 { font-size: 20px; }
+.vnum, .compare-delta { font-size: 16px; }
+#demoStatus { font-size: 12px; }
+.vnum, .compare-delta, .quick-candidate b.num, .score > div, .arsenal-pitch strong, .stepper .val, .candidate-chart-row > .num, .pc-row-title b {
+  font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0;
+}
+.vnum .delta-unit, .compare-delta .delta-unit { font-family: inherit; font-size: 12px; }
+
+/* 4. 情境設定的內層區塊：拿掉外框，只留淡底，層次較輕 */
+#customPanel :is(.state-control, .base-setting) { border-color: transparent; }
