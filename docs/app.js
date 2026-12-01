@@ -332,7 +332,7 @@ async function loadDemo() {
   if (!S.ready || $('#myTeam').value !== DEMO.myTeam || $('#oppTeam').value !== DEMO.oppTeam) { status.textContent = '示範情境需要的球隊資料無法載入，請自行設定局面。'; return; }
   if (!selectByLabel('#oppPitcher', DEMO.pitcher) || !selectByLabel('#dueBatter', DEMO.batter)) { status.textContent = '示範情境的球員不在目前名單，已帶入局面，請自行選擇投打人選。'; return; }
   if (!selectByLabel('#duePos', POS.DH)) return;
-  status.textContent='8 局上 統一 1：2 富邦，一出局二壘有人';
+  status.textContent='8 局上・統一 1：2 富邦・一出局，二壘有人';
   await evaluateCustom({focusResult:true});
 }
 // 連投天數目前不開放設定；引擎與 API 的 streaks 欄位保留，傳空物件代表沒有連投
@@ -1037,6 +1037,7 @@ function setMode(m) {
   $("#replayEmptyGuide").hidden = m !== "replay";
   if (m === "replay") loadTiming().then(renderPAs);
   // 手機看完回放結果時回到打席列表，而不是表單最上方
+  $("#resultHeading").textContent = m === "replay" ? "回放評估" : "評估結果";
   $(".result-return").innerHTML = m === "replay" ? '回到打席列表 <span aria-hidden="true">↑</span>' : '調整情境 <span aria-hidden="true">↑</span>';
 }
 function setView(v) {
@@ -1874,7 +1875,7 @@ function recommendation(cands) {
     text:`與 ${cur["球員"]} 的差距${diff===0?'為 0':'不到 0.01'} 百分點，維持原人選。`};
   // 與模型回測相同門檻：好不到 1 百分點不建議換人
   if (diff > 0 && diff < SUGGEST_GAP) return {kind:'neutral', title:`續用 ${cur["球員"]} 打擊`,
-    text:`最佳候選 ${best["球員"]} 相對現任 ${deltaLabel(diff)}，未達 ${SUGGEST_GAP} 個百分點的提示門檻。`};
+    text:`最佳候選 ${best["球員"]} 相對現任 ${deltaLabel(diff)}，低於 ${SUGGEST_GAP.toFixed(2)} 百分點的換人門檻。`};
   if (diff <= 0) { const why = reasonText(batterReasons(cur, S.last)); return { kind: "neutral", title: `續用 ${cur["球員"]} 打擊`, text: `${why ? `${cur["球員"]}：${why}。` : ''}板凳沒有估計更好的人選。` }; }
   const def = best["守備"] === "warn" ? `　${best["守備說明"]}` : "";
   const disagree = best["機器學習"] != null && cur["機器學習"] != null &&
@@ -1964,7 +1965,7 @@ function renderResult(preserveTabs = false) {
 
   let html = `
   <div class="card">
-    ${view==='replay'&&S.pas?.length?`<div class="replay-pa-navigation" id="replayPaNavigation">
+    ${view==='replay'&&S.pas?.length?`<div class="replay-pa-navigation" id="replayPaNavigation" role="group" aria-label="打席導覽">
       <button type="button" id="replayPrevious" aria-label="上一打席">‹ 上一打席</button>
       <p id="replayPaPosition" tabindex="-1" role="status"></p>
       <button type="button" id="replayNext" aria-label="下一打席">下一打席 ›</button>
@@ -2005,7 +2006,7 @@ function renderResult(preserveTabs = false) {
     if (best && Math.abs(best["守方勝率增減"]) < 0.005) {
       html += `<div class="reco neutral" style="border-top:1px solid var(--line)"><div class="ic">=</div><div><h3>續用 ${N(s.pitcher)} 投球</h3><p>與場上投手的差距${best["守方勝率增減"]===0?'為 0':'不到 0.01'} 百分點，維持原投手。${fat}</p></div></div>`;
     } else if (best && best["守方勝率增減"] > 0 && best["守方勝率增減"] < SUGGEST_GAP) {
-      html += `<div class="reco neutral" style="border-top:1px solid var(--line)"><div class="ic">=</div><div><h3>續用 ${N(s.pitcher)} 投球</h3><p>最佳候選 ${N(best["投手"])} 相對現任 ${deltaLabel(best["守方勝率增減"])}，未達 ${SUGGEST_GAP} 個百分點的提示門檻。${earlyNote}${fat}</p></div></div>`;
+      html += `<div class="reco neutral" style="border-top:1px solid var(--line)"><div class="ic">=</div><div><h3>續用 ${N(s.pitcher)} 投球</h3><p>最佳候選 ${N(best["投手"])} 相對現任 ${deltaLabel(best["守方勝率增減"])}，低於 ${SUGGEST_GAP.toFixed(2)} 百分點的換人門檻。${earlyNote}${fat}</p></div></div>`;
     } else if (best && best["守方勝率增減"] > 0) {
       html += `<div class="reco" style="border-top:1px solid var(--line)"><div class="ic">↻</div><div><h3>換上 ${N(best["投手"])}　${sign(best["守方勝率增減"])} 百分點</h3>
         <p>相對 ${N(s.pitcher)} 續投，估計接下來 ${R.bullpen.next.length} 棒。${reasonText(pitcherReasons(best, R)) ? `${esc(reasonText(pitcherReasons(best, R)))}。` : ''}${earlyNote}${fat}${best["疲勞"] !== "-" ? `　警示 ${N(best["投手"])}：${esc(best["疲勞"])}` : ""}</p></div></div>`;
@@ -2133,7 +2134,7 @@ function scoreLegend(cur, key) {
   const now = cur && cur["價值分數"] != null ? `<span class="score-baseline">現任 ${N(cur[key])} · ${cur["價值分數"]} 分</span>` : "";
   return SCORE_LEGEND.replace("</div>", now + "</div>");
 }
-const SCORE_LEGEND = `<div class="score-legend"><span>價值分數（相對排名）：</span><span><i class="legend-s5"></i>80+ 極佳</span>
+const SCORE_LEGEND = `<div class="score-legend"><span>價值分數（比較池百分位）：</span><span><i class="legend-s5"></i>80+ 極佳</span>
   <span><i class="legend-s4"></i>60–79 佳</span><span><i class="legend-s3"></i>40–59 普通</span>
   <span><i class="legend-s2"></i>20–39 不利</span><span><i class="legend-s1"></i>&lt;20 很不利</span></div>`;
 
@@ -2275,7 +2276,7 @@ function phTable(R) {
       <td class="ncell"><span class="role">${cur ? "現任" : "代打"}</span>${cur?'':comparisonCircle(R,"ph",x["球員"])}${officialPlayerLink(x["球員"])} ${handChip(x["打擊"])}${best ? `<span class="best">估計較佳</span>` : ""}${rowDetailButton(x["球員"])}
         <div class="parts">${x["可守"] && x["可守"] !== "-" ? x["可守"].split(",").map((p) => esc(posName(p))).join("・") : "無守位紀錄（限 DH）"}</div>${reasonsHtml(batterReasons(x, R))}<div class="row-tools">${cur ? "" : pinchHitPreview(R,x)}${playerNotesDisclosure(R,x["球員"])}${mobileRowDetails(x,false)}</div></td>
       <td class="evaluation-score">${scoreBadge(x["價值分數"], `面對 ${R.situation.pitcher} 的比較池百分位`)}</td>
-      <td class="evaluation-value"><span class="mobile-value-label">相對現任</span><div class="vcell"><span class="vnum num ${cls(cur?0:x['相對現任'],.02)}">${cur?'基準':deltaMarkup(x['相對現任'])}</span>${dbar(cur?0:x['相對現任'],0,scale)}</div></td>
+      <td class="evaluation-value"><span class="mobile-value-label">${cur?'現任基準':'相對現任'}</span><div class="vcell"><span class="vnum num ${cls(cur?0:x['相對現任'],.02)}">${cur?'基準':deltaMarkup(x['相對現任'])}</span>${dbar(cur?0:x['相對現任'],0,scale)}</div></td>
       <td class="evaluation-warning"><div class="def"><span class="d ${d}">${d === "ok" ? "✓" : d === "warn" ? "!" : d === "unknown" ? "?" : "✕"}</span><span>${fieldingMessage(x,cur)}</span></div></td>
     </tr>`;
   }).join("");
@@ -2297,7 +2298,7 @@ function penTable(R) {
       <td class="ncell" title="樣本 ${x["樣本球數"]} 球"><span class="role">${cur ? "場上" : "牛棚"}</span>${cur?'':comparisonCircle(R,"pen",x["投手"])}${officialPlayerLink(x["投手"])} ${handChip(x["投"] || "U")}${best ? `<span class="best">估計較佳</span>` : ""}${rowDetailButton(x["投手"])}
         <div class="parts">${cur ? `本場已投 ${x["用球數"] ?? "—"} 球` : "未登板"}</div>${reasonsHtml(pitcherReasons(x, R))}<div class="row-tools">${playerNotesDisclosure(R,x["投手"])}${mobileRowDetails(x,true)}</div></td>
       <td class="evaluation-score">${scoreBadge(x["價值分數"], '對上後續打者的比較池百分位')}</td>
-      <td class="evaluation-value"><span class="mobile-value-label">${cur?'現任基準 · 0 百分點':'相對現任'}</span><div class="vcell"><span class="vnum num ${cls(x["守方勝率增減"], 0.02)}">${cur ? "基準" : deltaMarkup(x["守方勝率增減"])}</span>${dbar(x["守方勝率增減"], 0, scale)}</div></td>
+      <td class="evaluation-value"><span class="mobile-value-label">${cur?'現任基準':'相對現任'}</span><div class="vcell"><span class="vnum num ${cls(x["守方勝率增減"], 0.02)}">${cur ? "基準" : deltaMarkup(x["守方勝率增減"])}</span>${dbar(x["守方勝率增減"], 0, scale)}</div></td>
       <td class="evaluation-warning">${x["疲勞"] === "-" ? `<span class="mut">—</span>` : `<span class="chip c-中">${esc(x["疲勞"])}</span>`}</td></tr>`;
   }).join("");
   return `<div class="card-b mut" style="font-size:12px;padding-bottom:0">打者：${R.bullpen.next.map(N).join("、")}<div style="margin-top:6px">${scoreLegend(R.bullpen.rows.find(x => x["角色"] === "場上"), "投手")}</div></div>
