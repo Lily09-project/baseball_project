@@ -1704,3 +1704,20 @@ label.f[data-icon], span.f[data-icon] { display: inline-flex; align-items: cente
 .score { box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 1px 2px rgb(15 23 42 / .10); }
 /* 候選列滑過時左側出現細藍線，標出目前看的那一列 */
 @media (hover: hover) { table.t.evaluation-table tbody tr:not(.cur):hover td:first-child { box-shadow: inset 3px 0 color-mix(in srgb, var(--accent) 55%, transparent); } }
+
+/* ---------- 12/01 精修：底色層次、比較圖表與卡片質感、頁尾 ---------- */
+/* 頁首下方加一層很淡的藍色光暈，避免大片平塗 */
+body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 175 / .07), transparent 72%); background-repeat: no-repeat; }
+/* 差距長條圖：白底、膠囊形軌道與漸層長條 */
+.candidate-chart { background: var(--panel); border-color: var(--rf-line); box-shadow: 0 1px 2px rgb(15 23 42 / .04); }
+.candidate-chart-track { border-radius: 999px; background: color-mix(in srgb, var(--line) 50%, var(--panel)); }
+.candidate-chart-track i { border-radius: 999px; }
+.candidate-chart-track .positive { background: linear-gradient(90deg, color-mix(in srgb, var(--pos) 62%, var(--panel)), var(--pos)); }
+.candidate-chart-track .negative { background: linear-gradient(270deg, color-mix(in srgb, var(--neg) 62%, var(--panel)), var(--neg)); }
+/* 比較卡與球路卡：改白底與柔和陰影，和「與現任比較」卡片一致 */
+.compare-card, .arsenal-pitch { background: var(--panel); border-color: var(--rf-line); box-shadow: 0 1px 2px rgb(15 23 42 / .05); }
+.arsenal-pitch { border-radius: 12px; border-top-width: 3px; border-top-color: var(--pitch-color); }
+.arsenal-pitch strong { letter-spacing: -.01em; }
+/* 頁尾：品牌名稱與較清楚的分隔 */
+.site-footer { border-top-color: var(--rf-line); }
+.site-footer > p::before { content: "一球兩面" / ""; margin-inline-end: .7em; font-weight: 700; color: var(--text); }
