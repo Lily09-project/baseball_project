@@ -67,6 +67,20 @@ async function mobileDemo(context) {
       candidate.locator('.evaluation-score').boundingBox(),
     ]);
     assert.ok(difference && score && difference.y < score.y, 'show the win-probability change before the percentile');
+    const detail = candidate.locator('[data-row-detail]');
+    await detail.press('Enter');
+    await page.locator('table.heat').waitFor();
+    await page.waitForFunction(() => {
+      const header = document.querySelector('.site-header').getBoundingClientRect();
+      const title = document.querySelector('#matchupTitle').getBoundingClientRect();
+      const matrix = document.querySelector('table.heat').getBoundingClientRect();
+      const pitchMix = document.querySelector('#pitchArsenal').getBoundingClientRect();
+      return document.activeElement.id === 'matchupDetails' &&
+        title.top >= header.bottom && matrix.bottom <= innerHeight && matrix.bottom < pitchMix.top;
+    });
+    assert.match(await page.locator('#matchupTitle').innerText(), /陳鏞基 vs 魔力藍/);
+    await page.locator('#matchupReturn').press('Enter');
+    assert.equal(await detail.evaluate(button => button === document.activeElement), true);
     await page.locator('.result-return').click();
     assert.equal(new URL(page.url()).hash, '#workspace');
     await assertFits(page);

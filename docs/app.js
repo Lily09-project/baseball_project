@@ -2067,8 +2067,8 @@ function renderResult(preserveTabs = false) {
   html += `<p class="eligibility-note">${R.view==='replay'?'歷史名單與守位為推估；':''}換人前請確認上場資格。</p>`;
   html += resultScope(R,activeTab);
   html += `<nav class="evaluation-nav" aria-label="評估結果導航"><span class="mut">勾選球員加入比較</span><a class="link" href="#candidateCompare">${uiIcon("compare")}比較球員 <span id="compareSelectionCount">${comparisonNames(R,activeTab).size}／${COMPARISON_LIMIT}</span><span aria-hidden="true">↓</span></a></nav><div class="tbl-wrap" tabindex="0" role="region" aria-label="球員評估表，可左右捲動">${activeTab === "pen" ? penTable(R) : phTable(R)}</div></div>`;
-  html += `<div id="candidateCompare" tabindex="-1">${comparisonPanel(R,null,activeTab)}</div><div id="fieldingPlans" aria-live="polite"></div><section id="matchupDetails" aria-label="配球與對決明細" tabindex="-1"><div class="matchup-navigation"><a class="comparison-back" id="matchupReturn" href="#evaluationSection">返回球員列表 ↑</a></div><div id="pitchArsenal">${mixCard(R)}</div>`;
-  html += `<div class="detail-grid"><div id="pitchChange"></div><div id="detail"></div></div></section>`;
+  html += `<div id="candidateCompare" tabindex="-1">${comparisonPanel(R,null,activeTab)}</div><div id="fieldingPlans" aria-live="polite"></div><section id="matchupDetails" aria-label="配球與對決明細" tabindex="-1"><div class="matchup-navigation"><a class="comparison-back" id="matchupReturn" href="#evaluationSection">返回球員列表 ↑</a></div>
+    <div id="detail"></div><div id="pitchArsenal">${mixCard(R)}</div><div id="pitchChange"></div></section>`;
   html += `<div id="detailStatus" class="sr-only" role="status"></div><div class="foot">${assessmentNotes(R)}<details class="rules-note"><summary>換人規則提醒</summary><ul><li>已退場球員不可再上場；名單須排除已退場與未登錄者。</li><li>代打承接原棒次；替換指定打擊時須確認 DH 資格。</li><li>換投前確認當季的最低投球義務與例外。</li><li>延長局最多 12 局，二壘跑者可依實際局面修改。</li></ul><a href="https://www.cpbl.com.tw/" target="_blank" rel="noopener noreferrer">中職官網頁尾「棒球規則」</a></details></div>`;
   $("#resultBody").innerHTML = html;
   if (view==='replay'&&S.pas?.length) {
@@ -2106,7 +2106,10 @@ function renderResult(preserveTabs = false) {
   mountPitchChange(R.situation.pitcher);
   $('#matchupReturn').onclick=event=>{
     event.preventDefault();
-    ($('tr.sel [data-row-detail]')||$('#evaluationSection')).focus();
+    const trigger = $('tr.sel [data-row-detail]');
+    const target = trigger?.getClientRects().length ? trigger : $('#evaluationSection');
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center'});
   };
 
   $$(".tabs button").forEach((b) => {
@@ -2119,7 +2122,9 @@ function renderResult(preserveTabs = false) {
     const tr=button.closest('tr');
     if(activeTab==='pen')showDetail(R.bullpen.next[0],tr.dataset.pitcher,tr);
     else showDetail(tr.dataset.batter,R.situation.pitcher,tr);
-    $('#matchupDetails').focus();
+    const detailSection = $('#matchupDetails');
+    detailSection.focus({preventScroll:true});
+    detailSection.scrollIntoView({block:'start'});
   });
   $$('tr[data-batter],tr[data-pitcher]').forEach(tr=>tr.onclick=event=>{
     if(event.target.closest('a,button,input,label,details'))return;
@@ -2346,8 +2351,11 @@ async function showDetail(batter, pitcher, tr, updateComparison = true) {
   // Detail browsing is independent of the two-candidate comparison selection.
   mountPitchChange(pitcher); // Independent of a failing eight-cell detail request.
   const box = $("#detail");
+  const renderMatchup = (b, p, content, {hands = '', loading = false} = {}) => `<section class="card matchup-card${loading ? ' is-loading' : ''}" aria-labelledby="matchupTitle">
+    <div class="card-h"><h2 id="matchupTitle" data-icon="swap">${N(b)} vs ${N(p)}</h2>${hands ? `<span class="hint">${hands}</span>` : ''}</div>
+    <div class="card-b">${content}</div></section>`;
   $('#pitchArsenal').innerHTML=`<section class="card"><div class="card-h"><h2 data-icon="ball">${N(pitcher)} 的球路</h2></div><p class="card-b">載入中…</p></section>`;
-  box.innerHTML = `<div class="card" style="margin-top:16px"><div class="card-b"><span class="loading"></span></div></div>`;
+  box.innerHTML = renderMatchup(batter, pitcher, '<p class="mut" role="status">正在載入對決明細…</p>', {loading:true});
   try {
     const d = await api(`api/detail?batter=${encodeURIComponent(batter)}&pitcher=${encodeURIComponent(pitcher)}&date=${S.last.model_cutoff}`);
     if (token !== detailGeneration || box !== $("#detail")) return;
@@ -2365,20 +2373,22 @@ async function showDetail(batter, pitcher, tr, updateComparison = true) {
         <div class="k num">${c.usage>0&&c.usage<.01?"<1%":(c.usage*100).toFixed(0)+"%"}</div>
         <div class="w num ${wd > 0.5 ? "neg" : wd < -0.5 ? "pos" : "mut"}">揮空 ${sign(wd,1)}</div></div>`;
     };
-    box.innerHTML = `<div class="card" style="margin-top:16px"><div class="card-h"><h2 data-icon="swap">${N(d.batter)} vs ${N(d.pitcher)}</h2>
-      <span class="hint">${d.bhand === "L" ? "左" : "右"}打 vs ${d.phand === "L" ? "左" : "右"}投</span></div><div class="card-b">
-      <div class="heat"><div></div><div class="hh">中高區</div><div class="hh">低球</div>
-        ${GROUPS.map((g) => `<div class="rl">${g}</div>${tile(g + "高中")}${tile(g + "低")}`).join("")}</div>
-      <p class="detail-caption mut">配球：比例；揮空差值：百分點（相對自身平均）。</p>
+    const hands = `${d.bhand === "L" ? "左" : "右"}打 vs ${d.phand === "L" ? "左" : "右"}投`;
+    box.innerHTML = renderMatchup(d.batter, d.pitcher, `
+      <table class="heat">
+        <caption class="detail-caption mut">格內 % 為配球比例。揮空差以百分點計，相對打者自身平均。</caption>
+        <thead><tr><th class="rl" scope="col">球種</th><th class="hh" scope="col">中高區</th><th class="hh" scope="col">低球</th></tr></thead>
+        <tbody>${GROUPS.map(g => `<tr><th class="rl" scope="row">${g}</th><td>${tile(g + "高中")}</td><td>${tile(g + "低")}</td></tr>`).join("")}</tbody>
+      </table>
       <p class="detail-unit">能力拆解 · 分／打席</p><div class="breakdown">
         <div><small>本身能力</small><b class="num ${cls(d.skill, 0.002)}">${sign(d.skill, 3)}</b></div>
         <div><small>球路適性</small><b class="num ${cls(d.fit, 0.002)}">${sign(d.fit, 3)}</b></div>
         <div><small>左右投打</small><b class="num ${cls(d.platoon, 0.002)}">${sign(d.platoon, 3)}</b></div>
-      </div></div></div>`;
+      </div>`, {hands});
   } catch (e) {
     if (token !== detailGeneration || box !== $("#detail")) return;
     $('#pitchArsenal').innerHTML=`<section class="card"><div class="card-h"><h2 data-icon="ball">${N(pitcher)} 的球路</h2></div><p class="card-b">此對決資料未提供，請重新選取。</p></section>`;
-    box.innerHTML = `<div class="err-box" style="margin-top:16px">此對決明細未提供或載入失敗，請重新選取。</div>`;
+    box.innerHTML = renderMatchup(batter, pitcher, '<p class="err-box" role="status">此對決明細未提供或載入失敗，請重新選取。</p>');
   }
 }
 
