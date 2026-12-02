@@ -39,7 +39,7 @@ Python 測試分兩份清單，都在 `scripts/run_ci.py`：`FIXTURE_TESTS` 在�
 
 ## 異常瀏覽器測試
 
-GitHub PR 另於 Ubuntu 24.04 使用 Playwright 1.65.0，在 Chromium 與 WebKit 跑以下兩支腳本。1.56.1 的 Linux WebKit 會在回放連續上一頁、下一頁後切回首頁時崩潰（`main` 的網站同樣發生），1.65.0 沒有此問題，因此不要退回舊版。使用相同的本機靜態站驗證手機示範、名單、逐打席分享連結及重試。Playwright WebKit 驗收仍與 iPhone Safari 實機紀錄分開。
+GitHub PR 另在 Microsoft 的 Playwright 容器（`mcr.microsoft.com/playwright:v1.65.0-noble`，瀏覽器與系統套件已預先安裝）中使用 Playwright 1.65.0，在 Chromium 與 WebKit 跑以下兩支腳本。原本在 Ubuntu 24.04 上現場安裝瀏覽器的系統套件，常因 Ubuntu 套件來源下載很慢（約 200 kB/s、10 分鐘以上）而逾時；升級 Playwright 時，容器標籤與 `playwright-core` 版本要一起改。1.56.1 的 Linux WebKit 會在回放連續上一頁、下一頁後切回首頁時崩潰（`main` 的網站同樣發生），1.65.0 沒有此問題，因此不要退回舊版。使用相同的本機靜態站驗證手機示範、名單、逐打席分享連結及重試。Playwright WebKit 驗收仍與 iPhone Safari 實機紀錄分開。
 
 換打、換投、兩分頁名單保存和回放有共用的瀏覽器驗收腳本。先依 [README](../README.md) 啟動靜態站或 API，再用已安裝 Playwright 的 Node 環境執行：
 

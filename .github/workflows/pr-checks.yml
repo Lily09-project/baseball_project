@@ -35,10 +35,15 @@ jobs:
 
   browser-regression:
     if: github.event_name == 'pull_request'
-    # Keep the runner within the platforms supported by the pinned Playwright release.
-    # 1.56.1 WebKit crashed on Linux after long replay history navigation (also on main); 1.65.0 does not.
+    # Run inside Microsoft's Playwright image: browsers and their system packages are preinstalled,
+    # so the job no longer spends ~10 minutes downloading apt packages from slow Ubuntu mirrors.
+    # Keep the image tag and playwright-core on the same release. 1.56.1 WebKit crashed on Linux
+    # after long replay history navigation (also on main); 1.65.0 does not.
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -47,15 +52,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-      - name: Install Playwright and browser
-        env:
-          BASEBALL_QA_BROWSER: ${{ matrix.browser }}
+      - name: Install Playwright client
         run: |
+          node --version
           npm install --prefix "$RUNNER_TEMP/baseball-browser" --no-save --package-lock=false --ignore-scripts playwright-core@1.65.0
-          node "$RUNNER_TEMP/baseball-browser/node_modules/playwright-core/cli.js" install --with-deps "$BASEBALL_QA_BROWSER"
       - name: Verify mobile evaluation and historical replay
         env:
           BASEBALL_QA_BROWSER: ${{ matrix.browser }}
@@ -64,9 +64,13 @@ jobs:
           BASEBALL_QA_URL: http://127.0.0.1:8042/
         run: |
           export PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/baseball-browser/node_modules/playwright-core"
-          python3 -m http.server 8042 --bind 127.0.0.1 --directory docs > "$RUNNER_TEMP/baseball-http.log" 2>&1 &
+          if command -v python3 > /dev/null; then
+            python3 -m http.server 8042 --bind 127.0.0.1 --directory docs > "$RUNNER_TEMP/baseball-http.log" 2>&1 &
+          else
+            npx --yes http-server@14.1.1 docs -p 8042 -a 127.0.0.1 -s > "$RUNNER_TEMP/baseball-http.log" 2>&1 &
+          fi
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 "$BASEBALL_QA_URL" > /dev/null
+          node -e "const u=process.env.BASEBALL_QA_URL;(async()=>{for(let i=0;i<30;i++){try{if((await fetch(u)).ok)return;}catch{}await new Promise(r=>setTimeout(r,1000));}process.exit(1);})()"
           node tests/browser_closeout.cjs
           node tests/browser_multiday.cjs
