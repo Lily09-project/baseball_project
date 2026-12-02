@@ -1820,12 +1820,16 @@ function comparisonPanel(R, selected, tab) {
   else choices = [...comparisonNames(R,tab)].map(name=>choices.find(r=>r[nameKey]===name)).filter(Boolean);
   const deltaKey = pen ? '守方勝率增減' : '相對現任';
   const chartScale = Math.max(0.01, ...rows.map(r => Math.abs(r[deltaKey])).filter(Number.isFinite));
-  const chart = choices.length ? `<div class="candidate-chart"><div class="candidate-chart-key"><span>較不利</span><span>現任 0</span><span>較有利</span></div>${choices.map(x => {
-    const delta = x[deltaKey];
-    if (!Number.isFinite(delta)) return '';
-    const width = Math.abs(delta) / chartScale * 48;
-    return `<div class="candidate-chart-row"><span class="candidate-chart-name">${N(x[nameKey])}</span><div class="candidate-chart-track" aria-hidden="true"><i class="${delta >= 0 ? 'positive' : 'negative'}" style="left:${delta >= 0 ? 50 : 50-width}%;width:${width}%"></i></div><span class="num">${deltaMarkup(delta)}</span></div>`;
-  }).join('')}</div>` : '';
+  const chart = choices.length ? `<div class="candidate-chart">
+    <div class="candidate-chart-key"><span>較不利</span><span>現任 0</span><span>較有利</span></div>
+    ${choices.map(x => {
+      const delta = x[deltaKey];
+      const available = Number.isFinite(delta);
+      const width = available ? Math.abs(delta) / chartScale * 48 : 0;
+      return `<div class="candidate-chart-row"><span class="candidate-chart-name">${N(x[nameKey])}</span>
+        <div class="candidate-chart-track${available ? '' : ' is-missing'}" aria-hidden="true">${available ? `<i class="${delta >= 0 ? 'positive' : 'negative'}" style="left:${delta >= 0 ? 50 : 50-width}%;width:${width}%"></i>` : ''}</div>
+        <span class="num">${deltaMarkup(delta)}</span></div>`;
+    }).join('')}</div>` : '';
   const card = x => {
     const hDelta = x['階層式'] - current['階層式'];
     const gDelta = x['機器學習'] == null || current['機器學習'] == null ? null : x['機器學習'] - current['機器學習'];
@@ -1846,8 +1850,10 @@ function comparisonPanel(R, selected, tab) {
       ${x['資料警示']||current['資料警示']?`<p class="compare-warning">${esc([x['資料警示'],current['資料警示']].filter(Boolean).join('；'))}</p>`:''}</details></article>`;
   };
   return `<div class="card comparison"><div class="card-h"><h2 data-icon="scale">現任與候選比較</h2><span class="hint">基準：${N(current[nameKey])}</span><a class="comparison-back" href="#evaluationSection">返回選人 ↑</a></div><div class="card-b">
-    <p class="mut">${pen ? `對上接下來 ${R.bullpen.next.length} 棒。` : '同一投手、同一局勢。'}</p>
-    <p class="compare-limit mut" role="status">已選 ${choices.length}/${COMPARISON_LIMIT}${comparisonNotices.get(R)?.get(tab)?.message?` · ${N(comparisonNotices.get(R).get(tab).message)}`:''}</p>
+    <div class="comparison-context">
+      <p class="mut">${pen ? `對上接下來 ${R.bullpen.next.length} 棒` : '同一投手、同一局勢'}</p>
+      <p class="compare-limit" role="status"><strong>已選 <span class="num">${choices.length}/${COMPARISON_LIMIT}</span></strong>${comparisonNotices.get(R)?.get(tab)?.message?` <span class="mut">${N(comparisonNotices.get(R).get(tab).message)}</span>`:''}</p>
+    </div>
     <div class="compare-chips">${choices.map(r=>`<button type="button" data-remove-compare="${esc(r[nameKey])}" aria-label="移除 ${N(r[nameKey])} 的比較">${N(r[nameKey])} <span aria-hidden="true">×</span></button>`).join('')}</div>
     ${chart}<div class="compare-grid">${choices.length ? choices.map(card).join('') : rows.length>1?'<p>選擇候選加入比較。</p>':'<p>沒有其他已確認可用人選，目前只能評估現任。</p>'}</div></div></div>`;
 }
@@ -1966,9 +1972,11 @@ function renderResult(preserveTabs = false) {
   let html = `
   <div class="card">
     ${view==='replay'&&S.pas?.length?`<div class="replay-pa-navigation" id="replayPaNavigation" role="group" aria-label="打席導覽">
-      <button type="button" id="replayPrevious" aria-label="上一打席">‹ 上一打席</button>
-      <p id="replayPaPosition" tabindex="-1" role="status"></p>
-      <button type="button" id="replayNext" aria-label="下一打席">下一打席 ›</button>
+      <div class="replay-stepper">
+        <button type="button" id="replayPrevious" aria-label="上一打席">‹ 上一打席</button>
+        <p id="replayPaPosition" tabindex="-1" role="status"></p>
+        <button type="button" id="replayNext" aria-label="下一打席">下一打席 ›</button>
+      </div>
       <button type="button" id="replayShare" class="replay-share">複製連結</button>
       <input id="replayShareURL" aria-label="打席分享連結" readonly hidden>
       <span id="replayShareStatus" role="status"></span>
