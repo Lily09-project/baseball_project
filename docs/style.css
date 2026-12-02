@@ -225,9 +225,11 @@ table.t tr.sel td { box-shadow: inset 0 0 0 9999px rgba(127,127,127,.08); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 
 /* 球路格明細 */
-.heat { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 6px; font-size: 12px; }
+.heat { width:100%; table-layout:fixed; border-collapse:separate; border-spacing:6px; font-size:12px; }
+.heat th, .heat td { padding:0; }
+.heat thead .rl { width:3em; }
 .heat .hh { color: var(--muted); text-align: center; font-size: 11px; }
-.heat .rl { color: var(--muted); display: flex; align-items: center; }
+.heat .rl { color:var(--muted); text-align:start; font-weight:600; }
 .heat .c { border-radius: 8px; padding: 8px; border: 1px solid var(--line); position: relative; overflow: hidden; min-height: 58px; }
 .heat .c .u { position: absolute; inset: auto 0 0 0; background: var(--accent); opacity: .18; }
 .heat .c .k { position: relative; font-weight: 700; }
@@ -536,11 +538,12 @@ input[aria-invalid=true],select[aria-invalid=true] { border-color:var(--neg); ou
 .compare-grid:has(>article:only-child) { grid-template-columns:1fr; }
 #candidateCompare { container-type:inline-size; }
 @container (max-width:620px) { .compare-grid { grid-template-columns:1fr; } }
-.detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+#matchupDetails { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; }
+#matchupDetails > div > .card { margin:0; }
+.matchup-card.is-loading { min-block-size:30rem; }
 .evaluation-card { margin-top:16px; }
 .candidate-chart-name { overflow-wrap:anywhere; }
 /* Slide the selection background, while data and keyboard focus stay still. */
-@media(max-width:1000px) { .detail-grid { grid-template-columns:1fr; } }
 @media(max-width:600px) {
   .next-batter { grid-template-columns:42px minmax(0,1fr) 30px; gap:6px; }
   .candidate-chart-row { grid-template-columns:minmax(72px,1fr) minmax(64px,1.25fr) minmax(82px,1fr); gap:6px; }
@@ -654,7 +657,7 @@ label.f,.out-setting .f { font-size:var(--font-label); line-height:1.5; }
 #detail .card-h .hint,#detail .heat,#detail .heat .hh,#detail .heat .w,#detail .heat .rl,#detail .breakdown small,#detail .detail-unit,#detail .detail-caption { font-size:var(--font-label); line-height:1.5; }
 #detail .heat .k { font-size:var(--font-subtitle); }
 #detail .breakdown b { font-size:var(--font-title); }
-#detail .detail-caption { margin:10px 0 0; }
+#detail .detail-caption { padding:0 6px 4px; text-align:start; }
 .pitcher-group-status:empty { display:none; }
 .availability-more { flex-basis:100%; }
 .availability-more summary { color:var(--accent); font-size:var(--font-label); }
@@ -690,8 +693,9 @@ label.f,.out-setting .f { font-size:var(--font-label); line-height:1.5; }
 .comparison-back { color:var(--accent); font-size:var(--font-label); min-height:44px; display:inline-flex; align-items:center; text-underline-offset:4px; }
 .comparison-row-notice { display:block; margin-top:6px; font-size:var(--font-meta); color:var(--accent); overflow-wrap:anywhere; }
 #candidateCompare,#evaluationSection { scroll-margin-top:32px; }
-#matchupDetails { scroll-margin-top:96px; }
-#matchupDetails:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:var(--radius-card); }
+#matchupDetails { scroll-margin-top:12px; }
+#matchupDetails:has(#matchupTitle):focus-visible { outline:none; }
+#matchupDetails:focus-visible #matchupTitle { outline:2px solid var(--accent); outline-offset:4px; border-radius:2px; }
 .matchup-navigation { display:flex; justify-content:flex-end; }
 .matchup-navigation a { padding-inline:10px; }
 .evaluation-nav a:focus-visible,.comparison-back:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
@@ -1241,12 +1245,8 @@ body { background: var(--page-bg); }
 #penList label.is-exited { opacity:.5; text-decoration:line-through; }
 /* 對決明細：寬螢幕時球路卡與對決卡並排，不留空白欄 */
 @media (min-width:1001px) {
-  #matchupDetails { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
-  #matchupDetails > .matchup-navigation { grid-column:1 / -1; }
-  #matchupDetails > #pitchArsenal { grid-column:1; grid-row:2; }
-  #matchupDetails > .detail-grid { display:contents; }
-  #matchupDetails #detail { grid-column:2; grid-row:2; }
-  #matchupDetails #pitchChange { grid-column:1 / -1; grid-row:3; }
+  #matchupDetails { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  #matchupDetails > :is(.matchup-navigation,#pitchChange) { grid-column:1 / -1; }
   #pitchArsenal .arsenal-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .candidate-chart-row { grid-template-columns:128px minmax(70px,1fr) 102px; }
   .candidate-chart-key { margin-left:136px; }
@@ -1794,7 +1794,8 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
 }
 @media (max-width:600px) {
   #result { scroll-margin-top:0; }
-  #candidateCompare, #evaluationSection, #matchupDetails { scroll-margin-top:12px; }
+  #candidateCompare, #evaluationSection { scroll-margin-top:12px; }
+  .matchup-card .heat .c { min-height:56px; padding:6px 8px; }
   .scoreboard { gap:9px; padding:12px; }
   .scoreboard .sb-context { gap:4px 10px; padding-block:8px; justify-content:space-between; }
   .scoreboard .sb-team { align-self:end; }
