@@ -51,6 +51,22 @@ async function mobileDemo(context) {
     assert.equal((await page.locator('#resultBody .sb-inning').innerText()).trim(), '8\n局上');
     await page.waitForFunction(() => document.activeElement.id === 'result');
     assert.equal(await page.locator('#resultBody .scoreboard').isVisible(), true);
+    const resultHeading = page.getByRole('heading', {name:'評估結果',exact:true});
+    const recommendation = page.locator('#resultBody .reco');
+    assert.match(await recommendation.innerText(), /續用 林佳緯.*\s[\s\S]*\+0\.92 百分點[\s\S]*1\.00 百分點/);
+    await page.waitForFunction(() => {
+      const top = document.querySelector('.site-header').getBoundingClientRect().bottom;
+      const heading = document.querySelector('#resultHeading').getBoundingClientRect();
+      const summary = document.querySelector('#resultBody .reco').getBoundingClientRect();
+      return heading.top >= top && summary.bottom <= innerHeight;
+    });
+    assert.ok(await resultHeading.isVisible());
+    const candidate = page.locator('.evaluation-table tbody tr:visible').filter({hasText:'陳鏞基'}).first();
+    const [difference, score] = await Promise.all([
+      candidate.locator('.evaluation-value').boundingBox(),
+      candidate.locator('.evaluation-score').boundingBox(),
+    ]);
+    assert.ok(difference && score && difference.y < score.y, 'show the win-probability change before the percentile');
     await page.locator('.result-return').click();
     assert.equal(new URL(page.url()).hash, '#workspace');
     await assertFits(page);
