@@ -1996,6 +1996,24 @@ function decisionQuickCompare(R, kind) {
   return `<section class="decision-fast-read" aria-label="與現任比較"><h2 data-icon="scale">與現任比較</h2>${difference}<div class="quick-candidates">${cards.join('')}</div></section>`;
 }
 
+function fatigueSensitivityPanel(R) {
+  const result = Engine.bullpenFatigueSensitivity?.(R.bullpen.rows, R.leverage, SUGGEST_GAP);
+  if (!result) return '';
+  const option = (label, scenario) => `<div class="fatigue-option">
+    <h3>${label}</h3>
+    <strong>${scenario.replacement ? `換上 ${N(scenario.replacement)}` : `續用 ${N(result.current)}`}</strong>
+    <p>最佳候選 ${N(scenario.pitcher)} <span class="num ${cls(scenario.delta,0)}">${deltaMarkup(scenario.delta)}</span></p>
+  </div>`;
+  return `<details class="fatigue-sensitivity">
+    <summary>疲勞假設比較${result.changesRecommendation?' <strong>建議不同</strong>':''}</summary>
+    <div class="fatigue-options">
+      ${option('含疲勞調整',result.withFatigue)}
+      ${option('不含疲勞調整',result.withoutFatigue)}
+    </div>
+    <p>以同一批投手、打者和 ${SUGGEST_GAP.toFixed(2)} 百分點門檻重算。這是情境比較，正式建議仍採含疲勞的設定。</p>
+  </details>`;
+}
+
 function renderResult(preserveTabs = false) {
   const retainedTabs = preserveTabs ? $('#resultBody .tabs') : null;
   const focusedTab = retainedTabs?.contains(document.activeElement) ? document.activeElement : null;
@@ -2073,6 +2091,7 @@ function renderResult(preserveTabs = false) {
     }
   }
   html+=decisionQuickCompare(R,activeTab);
+  if (activeTab==='pen') html+=fatigueSensitivityPanel(R);
   const evidenceDate=HISTORY_DATE, evidencePa=S.pa;
   const verifyAvailability=replayEvidenceAvailable&&view==='replay'&&(
     activeTab==='ph'
