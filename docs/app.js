@@ -632,7 +632,12 @@ function updateReplayURL(game, pa, decision, date, screen=replayScreen()) {
   const url = replayURL(game,pa,decision,date);
   const browser=window.history;
   if(url.href===location.href) {
-    browser.replaceState({...browser.state,replayScreen:screen},'',url);
+    const previous = browser.state?.replayScreen;
+    if(previous?.page==='review' && screen.page==='review' && previous.sub!==screen.sub) {
+      browser.pushState({replayScreen:screen},'',url);
+    } else {
+      browser.replaceState({...browser.state,replayScreen:screen},'',url);
+    }
     return;
   }
   browser.replaceState({...browser.state,replayScreen:replayScreen()},'',location.href);
@@ -732,7 +737,7 @@ async function showFeaturePage(page, sub, {fromLocation=false} = {}) {
   if(!fromLocation){
     const screen=replayScreen(page,reviewSub), target=replayLocation();
     if(!replay)updateReplayURL(null,null,null,page==='review'&&HISTORY_DATE!==DEFAULT_HISTORY_DATE?HISTORY_DATE:null,screen);
-    else if(target&&!target.pa)updateReplayURL(null,null,null,HISTORY_DATE,screen);
+    else if(!target?.pa)updateReplayURL(null,null,null,HISTORY_DATE,screen);
   }
   if(page==='review')backtestSub=reviewSub;
   $('#lineupPage').hidden=page!=='lineup';$('#reviewPage').hidden=page!=='review'||replay;$('#evaluationPage').hidden=!main;
@@ -1440,6 +1445,7 @@ function renderHistoryContext(){
  box.innerHTML=`<div class="review-stats" style="margin-top:16px">${stat(p.consecutive_days_before,'賽前連續出賽天數')}${stat(p.rest_days,'完整休息天數')}${stat(p.workload3,pitcher?'近三天球數':'近三天打席')}${stat(p.games14,'近14天出賽場數')}</div>${fatigue}<p>近14天：${pitcher?`${p.bf14} 打席 · ${p.so14} 三振 · ${p.bb14} 保送 · ${p.pitches14} 球`:`${p.pa14} 打席 · ${p.hits14} 安打 · ${p.so14} 三振`}</p><p class="mut">最後出賽 ${esc(p.last_date)}</p><details><summary>出賽與負荷紀錄</summary><ul>${p.log.map(x=>`<li>${esc(x.date)} · ${x.count} ${pitcher?'球':'打席'}</li>`).join('')||'<li>近14天沒有出賽。</li>'}</ul></details>`;
 }
 let historyReviewGeneration=0;
+const reviewTimelineStates = new Map();
 async function renderReview(){
   const token=++historyReviewGeneration,box=$('#reviewBody'),name=$('#reviewTeam').value;
   box.innerHTML='<p role="status">載入當日比賽…</p>';
@@ -1453,7 +1459,10 @@ async function renderReview(){
     $('#historyMethodScope').textContent=`${index.schedule.length} 場、${index.pa_count} 個打席。6 局起，估計差達 1 個百分點才顯示換人提示。逐球模型截止於 ${index.ml_cutoff.replaceAll('-','/')} 前。`;
     if(typeof PlayerIdentity!=='undefined'&&currentPage()==='review')PlayerIdentity.setContext(data[0]?.replay.players||historyContext?.players||{});
     box.innerHTML=data.map(({g,replay})=>{
-      return `<article class="card"><div class="card-h replay-match-heading"><div><h3>${teamDot(g.away)}${esc(g.away)} vs ${teamDot(g.home)}${esc(g.home)}</h3><p class="mut">${replay.pas.length} 個打席 · 6 局起顯示換人提示</p></div><button class="btn-primary" type="button" data-history-game="${esc(g.game)}">查看當日打席 →</button></div><div class="card-b"><div data-decision-timeline="${esc(g.game)}"></div><div class="history-actions"><details data-history-score="${esc(g.game)}" ${historyDisclosure.scores.has(g.game)?'open':''}><summary>揭示賽後比分</summary><p>${g.away_score}：${g.home_score}（客：主）</p></details><a href="https://www.cpbl.com.tw/box?gameSno=${Number(g.game.split('-')[1])}&kindCode=A&year=${historySeason}" target="_blank" rel="noopener noreferrer">官方紀錄 ↗</a></div></div></article>`;
+      return `<article class="card review-match"><div class="card-h replay-match-heading"><div>
+        <p class="review-match-meta"><time datetime="${esc(HISTORY_DATE)}">${HISTORY_DATE.replaceAll('-','/')}</time> · ${replay.pas.length} 個打席</p>
+        <h3><span>${teamDot(g.away)}<small>客隊</small> ${esc(g.away)}</span><span aria-hidden="true">vs</span><span>${teamDot(g.home)}<small>主隊</small> ${esc(g.home)}</span></h3>
+        <p class="mut">6 局起顯示換人提示</p></div><button class="btn-primary" type="button" data-history-game="${esc(g.game)}">查看當日打席 →</button></div><div class="card-b"><div data-decision-timeline="${esc(g.game)}"></div><div class="history-actions"><details data-history-score="${esc(g.game)}" ${historyDisclosure.scores.has(g.game)?'open':''}><summary>揭示賽後比分</summary><p>${g.away_score}：${g.home_score}（客：主）</p></details><a href="https://www.cpbl.com.tw/box?gameSno=${Number(g.game.split('-')[1])}&kindCode=A&year=${historySeason}" target="_blank" rel="noopener noreferrer">官方紀錄 ↗</a></div></div></article>`;
     }).join('')||'<p>此隊當日無收錄比賽。</p>';
     if(!timingData)box.insertAdjacentHTML('beforeend','<p class="mut" role="status">系統建議標記暫時無法載入；實際紀錄仍可查看。</p><button type="button" id="timingRetry">重新載入建議</button>');
     if($('#timingRetry'))$('#timingRetry').onclick=()=>{timingData=null;renderReview();};
@@ -1466,7 +1475,9 @@ async function renderReview(){
     });
     if(typeof BacktestView!=='undefined')for(const {g,replay} of data){
       const element=$(`[data-decision-timeline="${g.game}"]`);
-      BacktestView.timeline({element,disclosure:pa=>historyDisclosure.select(pa),setDisclosure:(part,open,pa)=>historyDisclosure.setFor(pa,part,open),pas:replay.pas,marks:timingData?.games?.[g.game],team:name,threshold:SUGGEST_GAP,
+      const key = JSON.stringify([HISTORY_DATE, name, g.game]);
+      if (!reviewTimelineStates.has(key)) reviewTimelineStates.set(key, {});
+      BacktestView.timeline({element, preferences:reviewTimelineStates.get(key),disclosure:pa=>historyDisclosure.select(pa),setDisclosure:(part,open,pa)=>historyDisclosure.setFor(pa,part,open),pas:replay.pas,marks:timingData?.games?.[g.game],team:name,threshold:SUGGEST_GAP,
         open:async(pa,kind)=>{
           await showFeaturePage('review','replay');
           if(S.mode!=='replay')return;

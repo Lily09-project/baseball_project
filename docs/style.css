@@ -1818,3 +1818,29 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
   .comparison > .card-h h2 { grid-column:1/-1; }
   .comparison .candidate-chart-key { margin-inline-end:102px; gap:4px; font-size:11px; }
 }
+
+/* Single-day game summary and filters */
+.review-match > .replay-match-heading { background:var(--section-tint); }
+.review-match-meta { color:var(--muted); font-variant-numeric:tabular-nums; }
+.replay-match-heading h3 > span { display:inline-flex; align-items:center; gap:4px; }
+.review-match .replay-match-heading h3 .team-dot { width:3px; height:1em; box-shadow:none; }
+.replay-match-heading h3 small { color:var(--muted); font-size:12px; font-weight:600; }
+.bt-kind { margin:0 0 8px; }
+.bt-filter-bar { display:flex; flex-wrap:wrap; align-items:start; gap:4px 8px; margin-bottom:8px; }
+.bt-filter-bar .bt-groups { margin:0; }
+.bt-filter-bar :is(button,summary) { min-height:44px; }
+.bt-more-filters > summary { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; padding:6px 8px; color:var(--accent); cursor:pointer; }
+.bt-more-filters > summary::before { content:'▸'; }
+.bt-more-filters[open] > summary::before { content:'▾'; }
+.bt-more-filters[open] { flex:1 1 100%; }
+.bt-active-filter { padding:2px 6px; border-radius:var(--radius-inner); background:var(--accent-soft); color:var(--text); font-size:12px; }
+@media(max-width:600px) {
+  .review-heading { align-items:end; gap:8px; flex-wrap:nowrap; margin-bottom:10px; }
+  .review-heading h2 { font-size:18px; text-wrap:balance; }
+  .review-heading > div:last-child { flex:0 1 140px; width:auto; }
+  .review-heading select { min-width:0; }
+  .review-match > .replay-match-heading { gap:8px; padding:10px 12px; }
+  .review-match > .card-b { padding:10px 12px; }
+  .replay-match-heading .btn-primary { margin:0; min-height:44px; }
+  .bt-filter-bar .bt-groups button { padding-inline:7px; }
+}
