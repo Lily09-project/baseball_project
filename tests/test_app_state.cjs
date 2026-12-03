@@ -216,6 +216,32 @@ test('model evidence distinguishes opposing directions, missing values and a tie
   assert.doesNotMatch(missing,/模型分歧/);
 });
 
+test('bullpen scenario keys ignore pitch count and candidate order but preserve the decision context',()=>{
+  const f=fixture();
+  f.context.input={pitch_count:90,pen:['B','A'],starter:true,next_batters:['X','Y','Z'],fld_team:'Home',bat_team:'Away'};
+  const key=f.eval('bullpenContextKey(input)');
+  assert.equal(f.eval("bullpenContextKey({...input,pitch_count:110,pen:['A','B']})"),key);
+  for(const change of ["{starter:false}","{pen:['A']}","{next_batters:['Y','X','Z']}","{fld_team:'Other'}"]){
+    assert.notEqual(f.eval(`bullpenContextKey({...input,...${change}})`),key);
+  }
+});
+
+test('bullpen scenario snapshot uses the official threshold and escapes player names',()=>{
+  const f=fixture();
+  f.context.result={situation:{pitcher:'Current'},bullpen:{rows:[
+    {角色:'場上',投手:'Current'},{角色:'牛棚',投手:'<Candidate>',守方勝率增減:.8}
+  ]}};
+  f.eval("bullpenScenarioBase=bullpenScenarioSnapshot(result,{key:'same',pitchCount:90});result.bullpen.rows[1].守方勝率增減=1");
+  const html=f.eval("bullpenScenarioMarkup(bullpenScenarioBase,bullpenScenarioSnapshot(result,{key:'same',pitchCount:110}))");
+  assert.match(html,/換人建議有變化/);
+  assert.match(html,/勝率差變化 \+0\.20 百分點/);
+  assert.match(html,/續用 Current/);
+  assert.match(html,/換上 &lt;Candidate&gt;/);
+  assert.match(html,/保留結果.*90 球/);
+  assert.match(html,/本次結果.*110 球/);
+  assert.doesNotMatch(f.eval("bullpenScenarioMarkup(bullpenScenarioBase,bullpenScenarioSnapshot(result,{key:'different',pitchCount:110}))"),/bullpen-scenario-option/);
+});
+
 test('candidate chart preserves direction and a common scale when selection changes',()=>{
   const f=fixture(),base={角色:'現任',球員:'Current',階層式:0,機器學習:0,樣本球數:1000,本身能力:0,球路適性:0,左右優勢:0};
   f.context.result={candidates:[base,{...base,角色:'代打',球員:'Positive',相對現任:.2},
