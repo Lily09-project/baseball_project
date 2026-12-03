@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#172554">
 <script src="theme.js?v=20261025-v5-id1"></script>
-<link rel="stylesheet" href="style.css?v=fatigue-sensitivity-20261203">
+<link rel="stylesheet" href="style.css?v=candidate-evidence-20261203">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%231e40af'/><path d='M9 9c4 4 4 10 0 14M23 9c-4 4-4 10 0 14' stroke='white' stroke-width='2' fill='none'/></svg>">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
@@ -208,6 +208,7 @@
             <div style="margin-top:14px">
               <label class="f" data-icon="users" id="benchLabel">板凳可用野手（請確認今日可上場）</label>
               <div id="benchAvailability" class="today-availability" aria-live="polite"></div>
+              <details id="benchEligibility" class="candidate-eligibility" hidden></details>
               <label class="f search-label" for="benchFilter">搜尋板凳球員</label><input type="search" id="benchFilter" placeholder="姓名或 2026 背號…">
               <button type="button" class="link bench-toggle-all" id="benchToggleAll">全部展開</button>
               <div class="checklist" id="benchList" role="group" aria-labelledby="benchLabel" style="margin-top:6px"></div>
@@ -230,6 +231,7 @@
             <div style="margin-top:14px">
               <label class="f" data-icon="users" id="penLabel">牛棚可用投手（請確認今日可上場）</label>
               <div id="penAvailability" class="today-availability" aria-live="polite"></div>
+              <details id="penEligibility" class="candidate-eligibility" hidden></details>
               <label class="f search-label" for="penFilter">搜尋牛棚投手</label><input type="search" id="penFilter" placeholder="姓名或 2026 背號…">
               <div id="pitcherGroups"></div>
               <button type="button" class="link bench-toggle-all" id="penToggleAll" aria-controls="penList" aria-expanded="false">全部展開</button>
@@ -321,7 +323,7 @@
   </details>
 </footer>
 
-<script src="engine.js?v=fatigue-sensitivity-20261203"></script>
+<script src="engine.js?v=candidate-evidence-20261203"></script>
 <script src="players.js?v=cpbl-substitutions-20261116"></script>
 <script src="pitch-change.js?v=20261112-replay"></script>
 <script src="pitcher-groups.js?v=review-fixes-20261126"></script>
@@ -330,6 +332,6 @@
 <script src="backtest.js?v=timeline-empty-20261203"></script>
 <script src="bullpen-plan.js?v=20261026-1"></script>
 <script src="bullpen-plan-ui.js?v=availability-20261116"></script>
-<script src="app.js?v=fatigue-sensitivity-20261203"></script>
+<script src="app.js?v=candidate-evidence-20261203"></script>
 </body>
 </html>

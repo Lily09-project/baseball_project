@@ -92,6 +92,26 @@ async function evaluation(page) {
   const evaluate = page.locator('#evalBtn');
   await evaluate.waitFor();
   await page.locator('#evalBtn:enabled').waitFor();
+  const benchEligibility=page.locator('#benchEligibility');
+  const {id,label}=await page.evaluate(()=>{
+    const due=document.querySelector('#dueBatter').value;
+    const roster=S.roster[document.querySelector('#myTeam').value];
+    const player=roster.hitters.find(h=>h.name!==due&&!h.catcher);
+    return {id:player.name,label:playerText(player.name)};
+  });
+  await page.locator('#benchNone').press('Enter');
+  await page.locator('#benchFilter').fill(label);
+  await page.locator(`#benchList input[value="${id}"]`).press('Space');
+  await page.locator('#duePos').selectOption('C');
+  await benchEligibility.locator('summary').press('Enter');
+  assert.match(await benchEligibility.locator('summary').innerText(),/可比較 0 人.*待確認 1 人/);
+  assert.match(await benchEligibility.innerText(),/需人工確認/);
+  await page.locator('#duePos').selectOption('DH');
+  assert.match(await benchEligibility.locator('summary').innerText(),/可比較 1 人.*待確認 0 人/);
+  await benchEligibility.getByRole('link',{name:'調整候選'}).press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'benchFilter');
+  await page.locator('#benchFilter').fill('');
+  await benchEligibility.locator('summary').press('Enter');
   await page.locator('#outs [data-o="2"]').press('Enter');
   for (const base of [1,2,4]) await page.locator(`#baseControls [data-b="${base}"]`).press('Enter');
   await page.locator('#myScore').fill('2');
@@ -99,6 +119,10 @@ async function evaluation(page) {
   const result = page.locator('#resultBody');
   await result.locator('.result-scope').waitFor();
   assert.match(await result.innerText(), /2 出局・滿壘/);
+  const evidence=result.locator('.candidate-evidence').first();
+  await evidence.locator('summary').press('Enter');
+  assert.match(await evidence.innerText(),/階層式：[\s\S]*逐球模型：[\s\S]*樣本球數/);
+  await assertFits(page);
   await page.locator('#benchNone').press('Enter');
   assert.equal(await result.isVisible(), false);
   await evaluate.press('Enter');
@@ -236,6 +260,9 @@ async function substitutionPersistence(browser) {
       await tab.locator('[data-view=defense]').click();
       assert.equal(await tab.locator('#myPitcher').inputValue(),incoming);
       assert.equal(await tab.locator('#pitchCount').inputValue(),'0');
+      const eligibility=tab.locator('#penEligibility');
+      await eligibility.locator('summary').press('Enter');
+      assert.match(await eligibility.getByRole('list').last().innerText(),/已退場/);
       await tab.locator('#evalBtn:enabled').click();
       await tab.locator('#resultBody .evaluation-table').waitFor();
       assert.equal(await tab.locator('#resultBody [data-apply-sub], #confirmChangeEligibility').count(),0);
