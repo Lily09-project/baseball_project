@@ -770,8 +770,12 @@ async function showFeaturePage(page, sub, {fromLocation=false} = {}) {
 let replayLocationGeneration=0;
 async function restoreReplayLocation(event, catalogue) {
   const target=replayLocation();
-  const screen=window.history.state?.replayScreen;
+  const state=window.history.state;
+  const screen=state?.replayScreen;
   const reviewSub=screen?.page==='review'&&screen.sub==='replay'?'replay':'season';
+  const timelineReturn=state?.timelineReturn;
+  const returnToTimeline=timelineReturn&&event?.type==='popstate'&&S.mode==='replay'&&reviewSub==='season'&&
+    timelineReturn.game===S.game&&timelineReturn.pa===S.pa;
   if(event?.type==='popstate'&&window.history.state==null&&String(location.href).includes('#')) {
     // 頁內錨點跳轉會新增沒有畫面狀態的歷史項目；補上目前畫面，保留目前結果、選取與分頁。
     window.history.replaceState({replayScreen:replayScreen()},'',location.href);
@@ -786,6 +790,17 @@ async function restoreReplayLocation(event, catalogue) {
   const token=++replayLocationGeneration;
   const entry=++entryGeneration;
   const navigation=featureGeneration;
+  async function restoreReviewScreen() {
+    const opening=showFeaturePage('review',reviewSub,{fromLocation:true});
+    const expected=featureGeneration;
+    await opening;
+    if (!returnToTimeline||token!==replayLocationGeneration||expected!==featureGeneration) return;
+    const timeline=$$('#reviewBody [data-decision-timeline]').find(el=>el.dataset.decisionTimeline===timelineReturn.game);
+    const row=timeline&&[...timeline.querySelectorAll('[data-bt-pa]')].find(el=>el.dataset.btPa===timelineReturn.pa);
+    if (!row) return;
+    row.closest('.bt-prompt-run')?.setAttribute('open','');
+    row.click();
+  }
   if (!target) {
     if(['lineup','evaluation'].includes(screen?.page)&&['general','team'].includes(screen.audience)){
       audienceMode=screen.audience;
@@ -795,7 +810,7 @@ async function restoreReplayLocation(event, catalogue) {
       if(entry===entryGeneration&&expected===featureGeneration)await setAudienceMode(screen.audience);
     } else if (screen?.page==='review'||currentPage()==='review') {
       setHistoryDate(DEFAULT_HISTORY_DATE);
-      await showFeaturePage('review',reviewSub,{fromLocation:true});
+      await restoreReviewScreen();
     }
     return;
   }
@@ -803,7 +818,7 @@ async function restoreReplayLocation(event, catalogue) {
   if (token!==replayLocationGeneration||navigation!==featureGeneration) return;
   const knownDate=setHistoryDate(target.replay);
   if (knownDate && !target.pa && !target.game && !target.decision) {
-    await showFeaturePage('review',reviewSub,{fromLocation:true});
+    await restoreReviewScreen();
     return;
   }
   let index;
@@ -1485,6 +1500,7 @@ async function renderReview(){
       if (!reviewTimelineStates.has(key)) reviewTimelineStates.set(key, {});
       BacktestView.timeline({element, preferences:reviewTimelineStates.get(key),disclosure:pa=>historyDisclosure.select(pa),setDisclosure:(part,open,pa)=>historyDisclosure.setFor(pa,part,open),pas:replay.pas,marks:timingData?.games?.[g.game],team:name,threshold:SUGGEST_GAP,
         open:(pa,kind)=>{
+          window.history.replaceState({...window.history.state,timelineReturn:{game:g.game,pa}},'',location.href);
           updateReplayURL(g.game,pa,kind,HISTORY_DATE,replayScreen('review','replay'));
           return restoreReplayLocation();
         }});
