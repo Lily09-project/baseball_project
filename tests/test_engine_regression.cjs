@@ -99,3 +99,26 @@ test('situations outside the valid range are rejected, never silently scored wit
  assert.throws(()=>e.detail(mine.hitters[0].name,'nobody'),/無法辨識/);
  assert.ok(e.detail(mine.hitters[0].name,opp.pitchers[0].name).cells.length>0);
 });
+
+test('bench preview matches the published fielding decision for every team',async()=>{
+ const e=await engine(path.join(root,'docs/engine.js'),path.join(root,'docs/data/model.json'));
+ const fixtures=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/qa_scenarios.json'),'utf8'));
+ const seen=new Set();
+ for(const body of fixtures.filter(row=>row.inning===7)){
+   const roster=e.model().rosters[body.bat_team].hitters;
+   for(const bench of [body.bench,roster.filter(row=>row.name!==body.due).map(row=>row.name)]){
+     const players=bench.map(id=>roster.find(row=>row.name===id));
+     for(const due_pos of ['DH','C','SS']){
+       const rows=e.evaluate({...body,bench,due_pos}).candidates;
+       const preview=e.previewBenchFielding(due_pos,players,id=>e.model().players[id]);
+       for(const item of preview){
+         const official=rows.find(row=>row.球員===item.name);
+         assert.equal(item.status,official.守備);
+         assert.equal(item.reason,official.守備說明);
+         seen.add(item.status);
+       }
+     }
+   }
+ }
+ assert.deepEqual([...seen].sort(),['ok','unknown','warn']);
+});

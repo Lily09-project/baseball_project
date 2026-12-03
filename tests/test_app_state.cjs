@@ -186,6 +186,36 @@ test('comparison keeps both candidates initially and explains model disagreement
   assert.equal((selected.match(/<article/g)||[]).length,1);assert.match(selected,/<h3>Two/);
 });
 
+test('candidate eligibility separates the current player, retired, unavailable, active and unselected',()=>{
+  const f=fixture();
+  f.context.players=['current','retired','unavailable','active','picked','bench'].map(name=>({name}));
+  f.context.restrictions={lineup:{pitcher:'pitcher',slots:[{name:'active'}]},recorded:{retired:['retired'],unavailable:['retired','unavailable']}};
+  const actual=JSON.parse(f.eval("JSON.stringify(candidateEligibility(players,['retired','picked'],'current',restrictions,null))"));
+  assert.deepEqual(actual,{ready:[{name:'picked',status:'ok',reason:''}],pending:[],unselected:1,excluded:[
+    {name:'current',reason:'現任比較基準'},{name:'retired',reason:'已退場'},
+    {name:'unavailable',reason:'本場標為不可用'},{name:'active',reason:'已在場'}
+  ]});
+});
+
+test('model evidence distinguishes opposing directions, missing values and a tied component',()=>{
+  const f=fixture();
+  f.context.current={階層式:0,機器學習:0,樣本球數:700};
+  f.context.candidate={階層式:-.1,機器學習:.1,樣本球數:70,資料警示:'手別未記錄，採雙側平均估計'};
+  const pen=JSON.parse(f.eval('JSON.stringify(candidateEvidence(candidate,current,true))'));
+  assert.equal(pen.hierarchical,1);
+  assert.equal(pen.machine,-1);
+  assert.deepEqual(pen.labels,['模型分歧','資料有限']);
+  assert.match(f.eval('candidateEvidenceDetails(candidate,current,true)'),/階層式：候選較有利.*逐球模型：續用較有利/);
+  f.context.candidate.機器學習=0;
+  assert.equal(f.eval('candidateEvidence(candidate,current,false).disagreement'),false);
+  f.context.candidate.機器學習=null;
+  f.context.candidate.樣本球數=null;
+  const missing=f.eval('candidateEvidenceDetails(candidate,current,false)');
+  assert.match(missing,/逐球模型：未提供/);
+  assert.match(missing,/樣本球數：候選 —／現任 700/);
+  assert.doesNotMatch(missing,/模型分歧/);
+});
+
 test('candidate chart preserves direction and a common scale when selection changes',()=>{
   const f=fixture(),base={角色:'現任',球員:'Current',階層式:0,機器學習:0,樣本球數:1000,本身能力:0,球路適性:0,左右優勢:0};
   f.context.result={candidates:[base,{...base,角色:'代打',球員:'Positive',相對現任:.2},
@@ -1152,7 +1182,8 @@ test('checked bullpen pitchers exclude the incumbent and unavailable players for
  f.node('#myPitcher').value='current';
  f.context.document.querySelectorAll=selector=>selector==='#penList input:checked'
   ?['current','used','starting','reserve'].map(value=>({value})):[];
- f.eval("ownLineup=()=>null;generalExited=()=>new Set(['used'])");
+ f.context.LineupBoard={current:()=>({unavailable:['used']})};
+ f.eval("ownLineup=()=>null");
  assert.equal(f.eval("selectedBullpen().join(',')"),'starting,reserve');
  f.eval("ownLineup=()=>({pitcher:'current',slots:[{name:'starting'}],unavailable:['used']})");
  assert.equal(f.eval("selectedBullpen().join(',')"),'reserve');

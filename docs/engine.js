@@ -105,22 +105,33 @@ const Engine = (() => {
   // ---------- 守備 ----------
   const positionsOf = (name) => M.eligible[name] || [];
   const canPlay = (name, pos) => pos === "DH" || positionsOf(name).includes(pos);
-  function defensePlan(outPos, inName, benchAfter) {
-    if (outPos === 'DH') return ['ok', `${playerName(inName)} 接任指定打擊`, 'direct'];
+  function defensePlan(outPos, inName, benchAfter, eligible=canPlay, label=playerName) {
+    if (outPos === 'DH') return ['ok', `${label(inName)} 接任指定打擊`, 'direct'];
     let msg, status, replacement;
-    if (canPlay(inName, outPos)) {
-      msg = `${playerName(inName)} 可直接接守${POS_ZH[outPos]}`; status = 'ok';
+    if (eligible(inName, outPos)) {
+      msg = `${label(inName)} 可直接接守${POS_ZH[outPos]}`; status = 'ok';
     } else {
-      const cover = benchAfter.filter((b) => canPlay(b, outPos));
+      const cover = benchAfter.filter((b) => eligible(b, outPos));
       if (!cover.length) return ["unknown", `沒有已確認可接守${POS_ZH[outPos]}的紀錄；需人工確認`, 'unconfirmed'];
       replacement = cover[0];
-      msg = `需由 ${playerName(replacement)} 接守${POS_ZH[outPos]}（再消耗 1 名板凳）`; status = 'warn';
+      msg = `需由 ${label(replacement)} 接守${POS_ZH[outPos]}（再消耗 1 名板凳）`; status = 'warn';
     }
-    if (outPos === "C" && !benchAfter.some(b=>b!==inName&&b!==replacement&&canPlay(b,"C"))) {
+    if (outPos === "C" && !benchAfter.some(b=>b!==inName&&b!==replacement&&eligible(b,"C"))) {
       msg += "；之後板凳已無備用捕手";
       if (status === "ok") status = "warn";
     }
     return [status, msg, replacement?'replacement':'direct'];
+  }
+  function previewBenchFielding(outPos, players, label=id=>id) {
+    const byId = new Map(players.map(player=>[player.name,player]));
+    const names = [...byId.keys()];
+    // The roster already includes position thresholds and the extra catcher rule.
+    const eligible = (id,pos) => pos==='C' ? byId.get(id)?.catcher===true : Object.hasOwn(byId.get(id)?.positions||{},pos);
+    if (!Object.hasOwn(POS_ZH,outPos)) return names.map(name=>({name,status:'unknown',reason:'請先確認現任守位。'}));
+    return names.map(name=>{
+      const [status,reason] = defensePlan(outPos,name,names.filter(id=>id!==name),eligible,label);
+      return {name,status,reason};
+    });
   }
 
   // ---------- 疲勞 ----------
@@ -368,5 +379,5 @@ const Engine = (() => {
     };
   }
 
-  return { load, evaluate, detail, bullpenFatigueSensitivity, model: () => M };
+  return { load, evaluate, detail, bullpenFatigueSensitivity, previewBenchFielding, model: () => M };
 })();

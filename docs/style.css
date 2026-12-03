@@ -1292,6 +1292,21 @@ body { background: var(--page-bg); }
 .quick-candidate small > span { display:block; }
 .quick-plan-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; }
 .quick-plan-actions button { background:var(--panel); }
+.candidate-eligibility { margin-top:8px; padding:0 10px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--panel); }
+.candidate-eligibility:not([open]) { background:var(--section-tint); }
+.candidate-eligibility > summary,.candidate-evidence > summary { min-height:44px; padding:10px 0; color:var(--accent); cursor:pointer; overflow-wrap:anywhere; }
+.candidate-eligibility > summary span { display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.candidate-eligibility > p,.candidate-evidence p { margin:0 0 8px; color:var(--muted); font-size:var(--font-meta); }
+.eligibility-groups { display:grid; gap:8px; }
+.eligibility-groups h3 { font-size:var(--font-body); margin:0 0 4px; }
+.eligibility-groups ul { margin:0; padding:0; list-style:none; }
+.eligibility-groups li { padding-block:3px; overflow-wrap:anywhere; }
+.eligibility-groups li span { display:block; font-size:var(--font-meta); color:var(--muted); }
+.eligibility-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.eligibility-actions :is(a,button) { display:inline-flex; align-items:center; min-height:44px; }
+.candidate-evidence { grid-column:1/-1; border-top:1px solid var(--line); }
+.candidate-evidence > summary { font-size:var(--font-meta); }
+:is(.candidate-evidence summary,.candidate-eligibility summary,.eligibility-actions a):focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .fatigue-sensitivity { padding:0 16px; border-top:1px solid var(--section-line); font-size:var(--font-body); }
 .fatigue-sensitivity summary { min-height:44px; padding:12px 0; cursor:pointer; color:var(--accent); }
 .fatigue-sensitivity summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
