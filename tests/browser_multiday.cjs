@@ -179,6 +179,15 @@ async function check(browser,width) {
         assert.ok(bounds.y>=0 && bounds.y+bounds.height<=844,selector+' stays in the mobile first screen');
       }
     }
+    await matchCard.locator('[data-bt-filter=system]').press('Enter');
+    const emptyState = matchCard.locator('.bt-empty');
+    assert.match(await emptyState.locator('[role=status]').innerText(),/只有建議.*沒有符合/);
+    assert.equal(await matchCard.locator('.bt-event').count(),0);
+    await emptyState.getByRole('button',{name:'回到調度重點'}).press('Enter');
+    const highlights = matchCard.locator('[data-bt-filter=all]');
+    assert.equal(await highlights.getAttribute('aria-pressed'),'true');
+    assert.equal(await highlights.evaluate(el=>el===document.activeElement),true);
+    assert.ok(await matchCard.locator('.bt-event').count()>0);
     const openTimelineComparison = async () => {
       const overview = page.url();
       const event = matchCard.locator('.bt-event:visible').first();

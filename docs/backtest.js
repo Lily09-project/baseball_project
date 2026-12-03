@@ -65,12 +65,19 @@ const BacktestView = (() => {
     function render(){
       const rows=decisions(pas,marks,team,kind,threshold).map((r,index)=>({...r,index})),groups=cells(rows);
       rows.forEach((r,i)=>{r.firstPrompt=r.suggested&&(!rows[i-1]?.suggested||rows[i-1].incumbent!==r.incumbent);});
-      const labels={both:'有建議、有換人',system:'只有建議',actual:'只有換人',neither:'無建議、未換人',unknown:'無法評估',outside:'6 局前'};
+      const labels={all:'調度重點',both:'有建議、有換人',system:'只有建議',actual:'只有換人',neither:'無建議、未換人',unknown:'無法評估',outside:'6 局前'};
       const visible=filter==='all'?rows.filter(r=>r.actual||r.suggested):groups[filter];
       const event=r=>`<button type="button" class="bt-event" data-bt-pa="${esc(r.pa.pa_id)}" aria-pressed="${selected===r.pa.pa_id}"><span>${r.pa.inning}局${r.pa.half==='away'?'上':'下'} · ${r.pa.outs}出局</span><span>${N(r.incumbent||'原人選未知')}</span><span class="bt-prompt${r.suggested?' is-sys':''}">${r.suggested?'◇ '+(r.firstPrompt?'本段首次提示 ':'持續提示 ')+gainSign(r.gain)+' 百分點':r.eligible?'— 未達門檻':esc(r.reason)}</span><span class="${r.actual?'is-act':''}">${r.actual?'● 實際換人':'○ 實際未換'}</span></button>`;
-      const filterButton = key => `<button type="button" data-bt-filter="${key}" aria-pressed="${filter===key}">${key==='all'?'調度重點':labels[key]}${key==='all'?'':`<strong>${groups[key].length}</strong>`}</button>`;
+      const filterButton = key => `<button type="button" data-bt-filter="${key}" aria-pressed="${filter===key}">${labels[key]}${key==='all'?'':`<strong>${groups[key].length}</strong>`}</button>`;
       const quickFilters = ['all','system','actual'];
       const extraActive = !quickFilters.includes(filter);
+      const emptyMessage = filter==='all'
+        ? '這場目前沒有可顯示的調度重點。'
+        : `「${labels[filter]}」沒有符合的打席。`;
+      const empty = `<div class="bt-empty">
+        <p role="status">${emptyMessage}</p>
+        ${filter==='all'?'':'<button type="button" data-bt-reset>回到調度重點</button>'}
+      </div>`;
       element.innerHTML=`<div class="bt-kind"><button type="button" data-bt-kind="pen" aria-pressed="${kind==='pen'}">換投回顧</button><button type="button" data-bt-kind="ph" aria-pressed="${kind==='ph'}">換打回顧</button></div>
         <div class="bt-filter-bar" role="group" aria-label="依決策打席分類">
           <div class="bt-groups">${quickFilters.map(filterButton).join('')}</div>
@@ -80,8 +87,8 @@ const BacktestView = (() => {
           </details>
         </div>
         ${strip(rows)}
-        <div class="bt-lanes" aria-hidden="true"><span>時點</span><span>原人選</span><span>系統建議</span><span>實際調度</span></div>
-        <div class="bt-timeline" aria-label="依時間排列的決策">${visible.length?promptRuns(visible).map(run=>run.length===1?event(run[0]):`<details class="bt-prompt-run"><summary>${run[0].pa.inning}局起 · ${N(run[0].incumbent)}連續 ${run.length} 打席提示（未實際換人）</summary>${run.map(event).join('')}</details>`).join(''):'<p>此分類沒有收錄打席。</p>'}</div>
+        ${visible.length?'<div class="bt-lanes" aria-hidden="true"><span>時點</span><span>原人選</span><span>系統建議</span><span>實際調度</span></div>':''}
+        <div class="bt-timeline" aria-label="依時間排列的決策">${visible.length?promptRuns(visible).map(run=>run.length===1?event(run[0]):`<details class="bt-prompt-run"><summary>${run[0].pa.inning}局起 · ${N(run[0].incumbent)}連續 ${run.length} 打席提示（未實際換人）</summary>${run.map(event).join('')}</details>`).join(''):empty}</div>
         <div class="bt-decision" aria-live="polite"></div>`;
       const more = element.querySelector('.bt-more-filters');
       if(more) more.ontoggle=()=>{
@@ -96,6 +103,10 @@ const BacktestView = (() => {
       }
       element.querySelectorAll('[data-bt-kind]').forEach(b=>b.onclick=()=>updateFilter(b.dataset.btKind,'all',`[data-bt-kind="${b.dataset.btKind}"]`));
       element.querySelectorAll('[data-bt-filter]').forEach(b=>b.onclick=()=>updateFilter(kind,b.dataset.btFilter,`[data-bt-filter="${b.dataset.btFilter}"]`));
+      element.querySelectorAll('[data-bt-reset]').forEach(button=>button.onclick=()=>{
+        updateFilter(kind,'all');
+        element.querySelector('[data-bt-filter="all"]').focus();
+      });
       element.querySelectorAll('[data-bt-jump]').forEach(b=>b.onclick=()=>{
         let target=element.querySelector(`[data-bt-pa="${b.dataset.btJump}"]`);
         if(!target){updateFilter(kind,'all');target=element.querySelector(`[data-bt-pa="${b.dataset.btJump}"]`);}
