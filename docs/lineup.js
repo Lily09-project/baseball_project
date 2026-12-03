@@ -3,7 +3,7 @@
   'use strict';
   const POS={C:'捕手','1B':'一壘','2B':'二壘','3B':'三壘',SS:'游擊',LF:'左外野',CF:'中外野',RF:'右外野',DH:'指定打擊'};
   let runtimeSeason=2025;
-  function setRuntime(config){if(!Number.isInteger(config.season))throw Error('Invalid season');if(runtimeSeason!==config.season){states.clear();defaults={};defaultsMeta={};}runtimeSeason=config.season;}
+  function setRuntime(config){if(!Number.isInteger(config.season))throw Error('Invalid season');if(runtimeSeason!==config.season){states.clear();defaults={};}runtimeSeason=config.season;}
   const clone=x=>JSON.parse(JSON.stringify(x));
   function migrateIdentity(config,team){
     if(!config)return false;
@@ -79,7 +79,7 @@
     if(imported.retired)draft.unavailable=(imported.unavailable||[]).filter(name=>!imported.retired.includes(name));
     return draft;
   }
-  const states=new Map();let defaults={},defaultsMeta={},options,teamName='',roster,pickerIndex=null,pickerField=false,returnFocus=null;
+  const states=new Map();let defaults={},options,teamName='',roster,pickerIndex=null,pickerField=false,returnFocus=null;
   let swapMode=null,swapFirst=null,swapUndo=null,applying=false;
   let lineupTab='setup';
   const q=s=>options.element.querySelector(s);
@@ -175,18 +175,23 @@
   }
   function render(){
     const s=get(teamName),c=s.draft;
+    const unapplied=!s.confirmed||JSON.stringify(s.confirmed)!==JSON.stringify(c);
     q('#lineupTeam').value=teamName;
-    q('#lineupStatus').textContent=(s.isDefault?'預設名單（'+runtimeSeason+' 最後 '+(defaultsMeta[teamName]?.games||30)+' 場先發）'+(s.confirmed?'':' · 尚未套用'):s.confirmed?(JSON.stringify(s.confirmed)===JSON.stringify(c)?'已有套用配置':'已套用配置 · 有未套用的修改'):(c.slots.some(x=>x.name)?'尚未套用':'尚未設定'));
+    q('#lineupStatus').textContent=s.isDefault
+      ? '預設名單'+(unapplied?' · 尚未套用':' · 已套用')
+      : s.confirmed?(unapplied?'草稿尚未套用':'已套用配置'):(c.slots.some(x=>x.name)?'草稿尚未套用':'尚未設定');
     q('#lineupFilled').textContent='已填 '+c.slots.filter(x=>x.name).length+'/9 棒';
     q('#lineupRows').innerHTML=c.slots.map((slot,i)=>`<div class="lineup-row"><strong class="lineup-order">${i+1}</strong><button type="button" class="lineup-name" data-pick="${i}" aria-label="第 ${i+1} 棒：${esc(label(slot.name)||'未選擇')}，選擇球員">${esc(label(slot.name)||'選擇球員')}<span aria-hidden="true">⌄</span></button><select data-position="${i}" aria-label="第 ${i+1} 棒守位">${Object.entries(POS).map(([p,label])=>`<option value="${p}" ${slot.pos===p?'selected':''}>${label}</option>`).join('')}</select><div class="lineup-move"><button type="button" data-move="${i}" data-step="-1" aria-label="第 ${i+1} 棒上移" ${i===0?'disabled':''}>↑</button><button type="button" data-move="${i}" data-step="1" aria-label="第 ${i+1} 棒下移" ${i===8?'disabled':''}>↓</button></div></div>`).join('');
     q('#lineupPitcherName').textContent=label(c.pitcher)||'選擇投手';
     const pending=c.slots.filter(slot=>slot.fieldingPending);
-    q('#lineupApply').textContent=pending.length?'確認接守並套用':'套用配置';
+    const apply=q('#lineupApply');
+    apply.textContent=pending.length?'確認接守並套用':'套用配置';
+    apply.dataset.canApply=String(unapplied&&!validate(c,roster).length);
     options.element.querySelectorAll('[data-field]').forEach(b=>{
       b.classList.remove('swap-updated');
       const pos=b.dataset.field,slot=c.slots.find(s=>s.pos===pos),name=pos==='P'?c.pitcher:slot?.name;
       const status=slot?.fieldingPending?'（接守待確認）':'';
-      b.innerHTML=`<span>${pos==='P'?'投手':POS[pos]}${status}</span><strong>${esc(label(name)||'＋ 選擇')}</strong>`;
+      b.innerHTML=`<span>${pos==='P'?'投手':POS[pos]}${status?'<i class="lineup-field-pending" aria-hidden="true">!</i>':''}</span><strong>${esc(label(name)||'＋ 選擇')}</strong>`;
       b.setAttribute('aria-label',(pos==='P'?'投手':POS[pos])+status+'配置：'+(label(name)||'尚未設定'));
     });
     renderSwap();
@@ -255,16 +260,22 @@
   async function selectTeam(name){
     resetSwap();const token=++selectTeam.generation;
     options.element.setAttribute('aria-busy','true');
+    q('#lineupStatus').textContent='載入名單…';
+    q('#lineupFilled').textContent='';
     q('#lineupApply').disabled=true;
     q('#lineupRecord').disabled=true;
     q('#lineupUndoChange').hidden=true;
     try{const next=await options.team(name);if(token!==selectTeam.generation)return;teamName=name;roster=next;render();message(get(name).storageError||get(name).corrupt?'保存記錄無法讀取；本次仍可設定，保存時會先備份舊記錄再覆寫。':get(name).identityUnresolved?.length?'舊名單已保留，部分球員需重新選取後套用。':get(name).identityMigrated?'已對應球員身份並保留原名單與棒次，請核對後套用。':'請依實際出賽名單設定。');}
-    catch{if(token!==selectTeam.generation)return;if(roster)render();message('球員名單載入失敗，請重新選隊。',true);}
+    catch{if(token!==selectTeam.generation)return;if(roster)render();else q('#lineupStatus').textContent='名單暫時無法載入';message('球員名單載入失敗，請重新選隊。',true);}
     finally{if(token===selectTeam.generation){options.element.removeAttribute('aria-busy');q('#lineupApply').disabled=!roster;q('#lineupChangeConfirm').checked=false;q('#lineupChangeStatus').textContent='';if(roster)renderChanges();}}
   }
   selectTeam.generation=0;
   function mount(o){
     options=o;
+    q('#lineupJumpOrder').onclick=event=>{
+      event.preventDefault();
+      q('#lineupOrderTitle').focus();
+    };
     q('#lineupSetupTab').onclick=()=>showLineupTab('setup');
     q('#lineupChangeTab').onclick=()=>showLineupTab('changes');
     for(const id of ['#lineupChangeKind','#lineupChangeOut','#lineupChangeIn'])q(id).onchange=()=>{
@@ -394,7 +405,7 @@
     };
   }
   /* 預設名單：{team:{slots,pitcher,games}}；只在此瀏覽器沒有保存記錄時帶入。 */
-  function setDefaults(map){defaults={};defaultsMeta={};Object.entries(map||{}).forEach(([t,v])=>{const c={slots:v.slots.map(x=>({name:x.name,pos:x.pos})),pitcher:v.pitcher};if(c.slots.length===9&&c.slots.every(x=>POS[x.pos])&&new Set(c.slots.map(x=>x.pos)).size===9){defaults[t]=c;defaultsMeta[t]={games:v.games,through:v.through};}});states.forEach((s,t)=>{if(!s.confirmed&&defaults[t]&&!s.storageError&&(s.isDefault||!s.draft.pitcher)){s.draft=clone(defaults[t]);s.isDefault=true;}});}
+  function setDefaults(map){defaults={};Object.entries(map||{}).forEach(([t,v])=>{const c={slots:v.slots.map(x=>({name:x.name,pos:x.pos})),pitcher:v.pitcher};if(c.slots.length===9&&c.slots.every(x=>POS[x.pos])&&new Set(c.slots.map(x=>x.pos)).size===9){defaults[t]=c;}});states.forEach((s,t)=>{if(!s.confirmed&&defaults[t]&&!s.storageError&&(s.isDefault||!s.draft.pitcher)){s.draft=clone(defaults[t]);s.isDefault=true;}});}
   function defaultFor(t){return defaults[t]?clone(defaults[t]):null;}
   function showSubstitution(t){
     if(t===teamName&&options&&roster)render();
