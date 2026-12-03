@@ -1484,13 +1484,9 @@ async function renderReview(){
       const key = JSON.stringify([HISTORY_DATE, name, g.game]);
       if (!reviewTimelineStates.has(key)) reviewTimelineStates.set(key, {});
       BacktestView.timeline({element, preferences:reviewTimelineStates.get(key),disclosure:pa=>historyDisclosure.select(pa),setDisclosure:(part,open,pa)=>historyDisclosure.setFor(pa,part,open),pas:replay.pas,marks:timingData?.games?.[g.game],team:name,threshold:SUGGEST_GAP,
-        open:async(pa,kind)=>{
-          await showFeaturePage('review','replay');
-          if(S.mode!=='replay')return;
-          if(S.game!==g.game||!S.pas)await loadGame(g.game,{scroll:false});
-          if(S.mode!=='replay'||S.game!==g.game||!S.pas)return;
-          clearReplayFilters();
-          await selectReplayPA(pa,kind);
+        open:(pa,kind)=>{
+          updateReplayURL(g.game,pa,kind,HISTORY_DATE,replayScreen('review','replay'));
+          return restoreReplayLocation();
         }});
     }
   }catch{if(token===historyReviewGeneration)box.innerHTML='<p role="alert">當日資料載入失敗。</p><button id="historyRetry" type="button">重新載入</button>';if($('#historyRetry'))$('#historyRetry').onclick=renderReview;}

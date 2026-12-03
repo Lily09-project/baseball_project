@@ -171,6 +171,40 @@ async function check(browser,width) {
     await page.waitForFunction(n=>document.querySelector('#replayDate').options.length===n,catalog.days.length);
     await page.locator('#reviewBody .replay-match-heading').first().waitFor();
     await fits();
+    const matchCard = page.locator('.review-match').first();
+    assert.equal(await matchCard.locator('[data-bt-filter=all]').innerText(),'調度重點');
+    if (width===390) {
+      for (const selector of ['[data-history-game]','.bt-strip-wrap']) {
+        const bounds = await matchCard.locator(selector).boundingBox();
+        assert.ok(bounds.y>=0 && bounds.y+bounds.height<=844,selector+' stays in the mobile first screen');
+      }
+    }
+    const openTimelineComparison = async () => {
+      const overview = page.url();
+      const event = matchCard.locator('.bt-event:visible').first();
+      const pa = await event.getAttribute('data-bt-pa');
+      await event.press('Enter');
+      const heading = matchCard.locator('.bt-decision h4');
+      assert.equal(await heading.evaluate(el=>el===document.activeElement),true);
+      await page.waitForFunction(()=> {
+        const el=document.activeElement, rect=el.getBoundingClientRect();
+        return el.matches('.bt-decision h4') &&
+          rect.top>=document.querySelector('.site-header').getBoundingClientRect().bottom &&
+          rect.bottom<=innerHeight;
+      });
+      await page.keyboard.press('Tab');
+      const open = matchCard.locator('[data-bt-open]');
+      assert.equal(await open.evaluate(el=>el===document.activeElement),true);
+      await page.keyboard.press('Enter');
+      const result = page.locator('#resultBody[data-replay-pa]');
+      await result.waitFor();
+      assert.equal(await result.getAttribute('data-replay-pa'),pa);
+      assert.equal(new URL(page.url()).searchParams.get('pa'),pa);
+      await page.goBack();
+      await matchCard.waitFor();
+      assert.equal(page.url(),overview,'one Back returns directly to the originating overview');
+    };
+    await openTimelineComparison();
     await page.locator('#replayDate').selectOption('2026-04-01');
     await page.locator('#reviewBody .replay-match-heading').first().waitFor();
     assert.match(await page.locator('#reviewTitle').innerText(),/2026\/04\/01/);
@@ -192,6 +226,9 @@ async function check(browser,width) {
     assert.equal(await moreFilters.evaluate(el=>el.open),false);
     assert.equal(await page.locator('[data-history-score]').first().evaluate(el=>el.open),true);
     assert.equal(new URL(page.url()).searchParams.get('replay'),'2026-04-01');
+    await openTimelineComparison();
+    assert.equal(await noChange.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('[data-history-score]').first().evaluate(el=>el.open),true);
     const link=page.locator('#replayFeatured');
     const april=catalog.days.find(row=>row.date==='2026-04-01');
     assert.match(await link.getAttribute('href'),new RegExp(april.case.pa));
