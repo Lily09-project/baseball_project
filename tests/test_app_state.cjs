@@ -1131,7 +1131,8 @@ test('concise recommendation keeps sample and model-disagreement states without 
  const f=fixture();
  f.context.cands=[{角色:'現任',球員:'Current',預估勝率:0,階層式:0,機器學習:0,樣本球數:1000},
  {角色:'代打',球員:'Next',守備:'ok',預估勝率:2,階層式:2,機器學習:2,樣本球數:10}];
- assert.match(f.eval('recommendation(cands).title'),/^Next 代打　\+2\.00 百分點$/);
+ assert.equal(f.eval('recommendation(cands).title'),'Next 代打');
+ assert.match(f.eval('recommendationCard(recommendation(cands))'),/Next 相對現任.*\+2\.00/);
  assert.match(f.eval('recommendation(cands).text'),/樣本有限/);
  f.context.cands[1].機器學習=-1;
  assert.match(f.eval('recommendation(cands).text'),/模型排序不同/);
