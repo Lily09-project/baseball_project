@@ -53,6 +53,12 @@ async function checkReplayHistory(browser) {
     await page.goto(url.href);
     const result=page.locator('#resultBody');
     await result.locator('.scoreboard').waitFor();
+    await result.getByRole('button',{name:'回當日總覽'}).press('Enter');
+    await page.locator('#reviewTitle:focus').waitFor();
+    assert.equal(await page.locator('#replayDate').inputValue(),date.date);
+    assert.equal(new URL(page.url()).searchParams.get('pa'),null);
+    await page.goBack();
+    await page.locator('#resultBody[data-replay-pa="'+pa+'"]').waitFor();
     await result.locator('.tabs [data-t=ph]').click();
     await page.locator('#resultBody[data-replay-decision=ph]').waitFor();
     await page.goBack();
@@ -253,6 +259,9 @@ async function check(browser,width) {
     await page.locator('#resultBody .scoreboard').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('pa'),april.case.pa);
     assert.equal(await page.locator('[data-reveal-outcome]').evaluate(el=>el.open),false);
+    const returnToOverview=page.getByRole('button',{name:'回當日總覽'});
+    assert.ok((await returnToOverview.boundingBox()).height>=44);
+    await fits();
     await page.locator('.replay-extra-filters summary').click();
     await page.locator('#replayMargin').selectOption('0');
     const ids=await page.locator('#paList [data-p]').evaluateAll(nodes=>nodes.map(node=>node.dataset.p));

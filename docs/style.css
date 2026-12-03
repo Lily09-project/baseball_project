@@ -1188,7 +1188,9 @@ body { background: var(--page-bg); }
 .replay-pa-navigation button:disabled { color:var(--muted); opacity:.5; cursor:default; }
 .replay-stepper { display:grid; grid-template-columns:1fr minmax(0,auto) 1fr; align-items:center; gap:4px; }
 .replay-stepper button { white-space:nowrap; }
-.replay-pa-navigation .replay-share { margin-inline-start:auto; padding-inline:12px; font-size:13px; background:var(--accent-soft); }
+.replay-actions { display:flex; flex-wrap:wrap; gap:4px 8px; margin-inline-start:auto; }
+.replay-pa-navigation .replay-actions button { padding-inline:12px; font-size:var(--font-label); }
+.replay-pa-navigation .replay-share { background:var(--accent-soft); }
 .replay-pa-navigation input { flex-basis:100%; }
 #replayShareStatus:not(:empty) { flex-basis:100%; margin:0; text-align:right; font-size:12px; }
 .bt-groups { gap:6px; }
@@ -1791,7 +1793,7 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
   .replay-pa-navigation button { padding-inline:6px; }
   .replay-pa-navigation p { min-width:0; overflow-wrap:anywhere; }
   .replay-stepper { flex:1 1 208px; }
-  .replay-pa-navigation .replay-share { padding-inline:8px; }
+  .replay-pa-navigation .replay-actions button { padding-inline:8px; }
   #customPanel :is(#halfSeg, #baseControls) button[aria-pressed="true"] {
     border-color:var(--accent); background:var(--accent-soft); font-weight:700;
   }
