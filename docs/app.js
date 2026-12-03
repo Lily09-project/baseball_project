@@ -320,7 +320,7 @@ const DEMO = { view: 'offense', myTeam: '統一7-ELEVEn獅', oppTeam: '富邦悍
   myScore: 1, oppScore: 2, pitcher: '魔力藍', batter: '林佳緯' };
 function demoFeedback(message) {
   $('#demoStatus').textContent = message || '8 局上・統一 1：2 富邦・一出局，二壘有人';
-  $('#demoPreviewStatus').textContent = message || '查看續打建議與板凳候選的勝率差距。';
+  $('#demoPreviewStatus').textContent = message || '';
 }
 /* 套用球隊名單後打者選項會是「第 N 棒 · 姓名」，比對前先去掉棒次前綴 */
 const optionName = text => text.trim().replace(/^第\s*\d+\s*棒\s*·\s*/, '');
@@ -425,9 +425,9 @@ async function init() {
   if(typeof LineupBoard!=='undefined'&&LineupBoard.setRuntime)LineupBoard.setRuntime(runtime);
   if(typeof PitcherGroups!=='undefined'&&PitcherGroups.setRuntime)PitcherGroups.setRuntime(runtime);
   paintHistoryDate();
-  $('#lineupSeasonNote').textContent=`預設為 ${runtime.season} 最後 30 場最常先發的球員；名單不會跨裝置同步。`;
+  $('#lineupSeasonNote').textContent=`${runtime.season} 球季最後 30 場最常先發的球員。`;
   $$('#benchFilter,#penFilter,#lineupSearch').forEach(el=>el.placeholder=`姓名或 ${runtime.season} 背號…`);
-  const seasons=runtime.data_seasons||[];if($('#dataScope')&&seasons.length)$('#dataScope').textContent=`中職一軍 ${runtime.season} 球季 · 模型以 ${seasons[0]}–${seasons.at(-1)} 逐球資料訓練`;
+  $('#dataScope').textContent=`中職一軍 ${runtime.season} 球季`;
   // 三份輔助資料同時抓；任一份失敗不影響其他，只有批次不一致要中止
   const [numbersRes,playersRes,lineupsRes]=await Promise.allSettled([
     json(runtimeAsset('numbers',`data/player-numbers-${runtime.season}.json`)),
@@ -1303,7 +1303,7 @@ function renderBench(reset) {
   S.bench.delete(due);
   const pickedToday=list.filter(h=>S.bench.has(h.name));
   renderCandidateEligibility('ph');
-  setHTMLIfChanged($('#benchAvailability'),`<div class="today-availability-head"><strong>今日勾選 ${pickedToday.length} 人</strong><span>名單需確認；排除未登錄與已退場者</span></div><div class="today-availability-names">${availabilityNames(pickedToday.map(h=>h.name),'續打',$('#benchAvailability').querySelector?.('.availability-more')?.open)}</div>`);
+  setHTMLIfChanged($('#benchAvailability'),`<div class="today-availability-head"><strong>今日勾選 ${pickedToday.length} 人</strong><span>請核對登錄與退場紀錄</span></div><div class="today-availability-names">${availabilityNames(pickedToday.map(h=>h.name),'續打',$('#benchAvailability').querySelector?.('.availability-more')?.open)}</div>`);
   const shown = list.filter((h) => matchesPlayerSearch(h.name,$('#myTeam').value,q));
   const posRank = (h) => { const p = Object.keys(h.positions || {})[0]; const i = POS_ORDER.indexOf(p); return i < 0 ? 99 : i; };
   const teamKey=$('#myTeam').value;
@@ -1356,8 +1356,8 @@ function renderBullpenScenarioSetup() {
   const same=bullpenContextKey(bullpenRequest())===bullpenScenarioBase.key;
   const status=$('#bullpenScenarioStatus');
   const restored=bullpenScenarioBase.pitchCount;
-  const message=same?`已保留 ${restored} 球的結果。調整球數後再評估即可比較。`
-    :`已保留 ${restored} 球的結果。目前其他設定已變更。`;
+  const message=same?`已保留 ${restored} 球。改球數後再評估。`
+    :`已保留 ${restored} 球。其他設定已變更。`;
   if (status.textContent!==message) status.textContent=message;
   const restore=$('#restoreBullpenPitchCount');
   restore.textContent=`恢復 ${restored} 球並評估`;
@@ -1587,13 +1587,13 @@ async function renderReview(){
     const games=index.schedule.filter(g=>g.away===name||g.home===name);
     const data=await Promise.all(games.map(async g=>({g,replay:await historyJSON(g.game+'.json')})));
     if(token!==historyReviewGeneration)return;
-    $('#historyMethodScope').textContent=`${index.schedule.length} 場、${index.pa_count} 個打席。6 局起，估計差達 1 個百分點才顯示換人提示。逐球模型截止於 ${index.ml_cutoff.replaceAll('-','/')} 前。`;
+    $('#historyMethodScope').textContent=`${index.schedule.length} 場、${index.pa_count} 個打席。6 局起顯示換人提示，門檻為 1 個百分點。逐球模型使用 ${index.ml_cutoff.replaceAll('-','/')} 前的資料。`;
     if(typeof PlayerIdentity!=='undefined'&&currentPage()==='review')PlayerIdentity.setContext(data[0]?.replay.players||historyContext?.players||{});
     box.innerHTML=data.map(({g,replay})=>{
       return `<article class="card review-match"><div class="card-h replay-match-heading"><div>
         <p class="review-match-meta"><time datetime="${esc(HISTORY_DATE)}">${HISTORY_DATE.replaceAll('-','/')}</time> · ${replay.pas.length} 個打席</p>
         <h3><span>${teamDot(g.away)}<small>客隊</small> ${esc(g.away)}</span><span aria-hidden="true">vs</span><span>${teamDot(g.home)}<small>主隊</small> ${esc(g.home)}</span></h3>
-        <p class="mut">6 局起顯示換人提示</p></div><button class="btn-primary" type="button" data-history-game="${esc(g.game)}">查看當日打席 →</button></div><div class="card-b"><div data-decision-timeline="${esc(g.game)}"></div><div class="history-actions"><details data-history-score="${esc(g.game)}" ${historyDisclosure.scores.has(g.game)?'open':''}><summary>揭示賽後比分</summary><p>${g.away_score}：${g.home_score}（客：主）</p></details><a href="https://www.cpbl.com.tw/box?gameSno=${Number(g.game.split('-')[1])}&kindCode=A&year=${historySeason}" target="_blank" rel="noopener noreferrer">官方紀錄 ↗</a></div></div></article>`;
+        </div><button class="btn-primary" type="button" data-history-game="${esc(g.game)}">查看當日打席 →</button></div><div class="card-b"><div data-decision-timeline="${esc(g.game)}"></div><div class="history-actions"><details data-history-score="${esc(g.game)}" ${historyDisclosure.scores.has(g.game)?'open':''}><summary>揭示賽後比分</summary><p>${g.away_score}：${g.home_score}（客：主）</p></details><a href="https://www.cpbl.com.tw/box?gameSno=${Number(g.game.split('-')[1])}&kindCode=A&year=${historySeason}" target="_blank" rel="noopener noreferrer">官方紀錄 ↗</a></div></div></article>`;
     }).join('')||'<p>此隊當日無收錄比賽。</p>';
     if(!timingData)box.insertAdjacentHTML('beforeend','<p class="mut" role="status">系統建議標記暫時無法載入；實際紀錄仍可查看。</p><button type="button" id="timingRetry">重新載入建議</button>');
     if($('#timingRetry'))$('#timingRetry').onclick=()=>{timingData=null;renderReview();};
@@ -2033,26 +2033,26 @@ function scoreboardTeams(s) {
 function recommendation(cands) {
   const cur = cands.find((c) => c["角色"] === "現任");
   const bench = cands.filter((c) => c["角色"] === "代打");
-  if(!cur)return {kind:'neutral',title:'沒有現任資料',text:'目前沒有可作為比較基準的現任球員。'};
-  if(!bench.length)return {kind:'neutral',title:'目前只評估現任',text:`${cur['球員']} 為比較基準；加入可用代打人選後，才能比較換人差距。`};
+  if(!cur)return {kind:'neutral',title:'沒有現任資料'};
+  if(!bench.length)return {kind:'neutral',title:'目前只評估現任'};
   const playable = bench.filter((c) => ['ok','warn'].includes(c["守備"]));
-  if (!playable.length) return { kind: "neutral", title: "候選接守資格尚未確認", text: "目前沒有可確認接守的候選比較，請先確認名單與守位。" };
+  if (!playable.length) return { kind: "neutral", title: "候選接守資格尚未確認", text: "請確認名單與守位。" };
   const best = playable[0];
   const diff = Number.isFinite(best["預估勝率"])&&Number.isFinite(cur["預估勝率"])
     ? best["預估勝率"]-cur["預估勝率"] : null;
   if(!Number.isFinite(diff))return {kind:'neutral',title:'候選差距尚無估計',text:'可查看球員資料與接守條件。'};
   if (Math.abs(diff) < 0.005) return {kind:'neutral', title:`續用 ${cur["球員"]} 打擊`,
-    text:`與 ${cur["球員"]} 的差距${diff===0?'為 0':'不到 0.01'} 百分點，維持原人選。`};
+    text:`最佳候選相差${diff===0?' 0':'不到 0.01'} 百分點。`};
   const comparison = {name:best["球員"], delta:diff};
   // 與模型回測相同門檻：好不到 1 百分點不建議換人
   if (diff > 0 && diff < SUGGEST_GAP) return {kind:'neutral', title:`續用 ${cur["球員"]} 打擊`,
-    comparison, text:'候選表現低於換人門檻。'};
-  if (diff <= 0) { const why = reasonText(batterReasons(cur, S.last)); return { kind: "neutral", title: `續用 ${cur["球員"]} 打擊`, comparison, text: `${why ? `${cur["球員"]}：${why}。` : ''}板凳沒有估計更好的人選。` }; }
+    comparison, text:'未達換人門檻。'};
+  if (diff <= 0) { const why = reasonText(batterReasons(cur, S.last)); return { kind: "neutral", title: `續用 ${cur["球員"]} 打擊`, comparison, text: why ? `${why}。` : '' }; }
   const def = best["守備"] === "warn" ? `　${best["守備說明"]}` : "";
   const evidence = candidateEvidence(best,cur,false);
   return {kind:best["守備"] === "warn" ? "warn" : "neutral", best:best["球員"],
     title:`${best["球員"]} 代打`, comparison,
-    text:`相對 ${cur["球員"]} 續打。${evidence.disagreement ? "模型排序不同。" : evidence.labels.includes('資料有限') ? "樣本有限。" : ""}${def}`};
+    text:`${evidence.disagreement ? "模型排序不同。" : evidence.labels.includes('資料有限') ? "樣本有限。" : ""}${def}`};
 }
 
 function recommendationCard({kind, title, text, comparison}) {
@@ -2062,7 +2062,7 @@ function recommendationCard({kind, title, text, comparison}) {
       <dt>${N(comparison.name)} 相對現任</dt><dd class="${cls(comparison.delta,0)}">${deltaMarkup(comparison.delta)}</dd>
       <dt>換人門檻</dt><dd>${SUGGEST_GAP.toFixed(2)} <span class="delta-unit">百分點</span></dd>
     </dl>` : ''}
-    <p>${N(text)}</p>
+    ${text?`<p>${N(text)}</p>`:''}
   </section>`;
 }
 
@@ -2070,8 +2070,8 @@ function assessmentNotes(R) {
   const cutoff=R.model_cutoff||'未記錄';
   const ml=R.ml_cutoff||(R.method==='階層式'?'未使用':'未記錄');
   const dates=cutoff!=='未記錄'&&ml===cutoff?`資料截止：${esc(cutoff)}`:`能力資料截止：${esc(cutoff)}；逐球資料截止：${esc(ml)}`;
-  return `<p>分數是相對排名，不是成功機率。</p>
-    <details class="assessment-notes"><summary>資料與評估依據</summary><ul>
+  return `<details class="assessment-notes"><summary>資料與評估依據</summary><ul>
+    <li><b>分數：</b>僅用於相對排名。</li>
         <li><b>資料範圍：</b>${(runtime.data_seasons||[]).length?`${runtime.data_seasons[0]}–${runtime.data_seasons.at(-1)}`:'2024–2026'}；${dates}（不含截止日）。</li>
     <li><b>失分價值：</b>衡量得分期望的變化，可以為負。圖表細線只呈現階層式模型的估計誤差。</li>
     <li><b>上場資格：</b>${R.view==='replay'?'歷史名單與守位可能為推估':'今日名單需人工確認'}；核對登錄、退場與 DH。</li>
@@ -2114,7 +2114,7 @@ function decisionQuickCompare(R, kind) {
     return largest?`三棒中差距最大：${N(largest.name)}（預估失分較現任${largest.gap>=0?'少':'多'} ${Math.abs(largest.gap).toFixed(3)} 分）`:'';
   };
   const cards=[current,...candidates].map((row,i)=>{
-    const note=i?details(row):'比較基準';
+    const note=i?details(row):'';
     const workload=pitching&&Number.isFinite(row['疲勞調整'])
       ?`<span>疲勞調整 ${sign(row['疲勞調整'],3)} 分</span>`:'';
     const actions=i&&pitching&&R.view!=='replay'?`<div class="quick-plan-actions">
@@ -2143,7 +2143,7 @@ function fatigueSensitivityPanel(R) {
       ${option('含疲勞調整',result.withFatigue)}
       ${option('不含疲勞調整',result.withoutFatigue)}
     </div>
-    <p>以同一批投手、打者和 ${SUGGEST_GAP.toFixed(2)} 百分點門檻重算。這是情境比較，正式建議仍採含疲勞的設定。</p>
+    <p>人選與 ${SUGGEST_GAP.toFixed(2)} 百分點門檻相同。正式建議含疲勞。</p>
   </details>`;
 }
 
@@ -2165,9 +2165,9 @@ function bullpenScenarioMarkup(base,current) {
     ${clear?'<button type="button" class="link" data-scenario-clear>清除保留</button>':''}
   </div>`;
   if (!base) return `<h2 data-scenario-heading tabindex="-1">球數情境比較</h2>
-    <p>保留這次評估，調整球數後再比較。</p>${controls('保留這次結果')}`;
+    ${controls('保留這次結果')}`;
   if (base.key!==current.key) return `<h2 data-scenario-heading tabindex="-1">球數情境比較</h2>
-    <p role="status">已保留 ${base.pitchCount} 球的結果。目前球隊、局勢、投手角色或候選已變更，球數比較需要相同設定。</p>
+    <p role="status">已保留 ${base.pitchCount} 球。其他設定已變更，請用相同設定比較。</p>
     ${controls('改用這次結果',false,true)}`;
   const card=(label,snapshot)=>`<div class="bullpen-scenario-option">
     <h3>${label} <span class="num">${snapshot.pitchCount} 球</span></h3>
@@ -2178,11 +2178,11 @@ function bullpenScenarioMarkup(base,current) {
   if (base.pitchCount!==current.pitchCount) {
     summary=base.replacement!==current.replacement?'換人建議有變化。':'換人建議相同。';
     if (current.candidate&&base.candidate===current.candidate) {
-      summary+=`同一候選相對現任的勝率差變化 ${deltaLabel(current.delta-base.delta)}。`;
+      summary+=`同一候選的勝率差變化 ${deltaLabel(current.delta-base.delta)}。`;
     }
   }
   return `<h2 data-scenario-heading tabindex="-1">球數情境比較</h2>
-    <p role="status">${summary} 兩次皆以 ${SUGGEST_GAP.toFixed(2)} 百分點做為換人門檻。</p>
+    <p role="status">${summary} 換人門檻 ${SUGGEST_GAP.toFixed(2)} 百分點。</p>
     <div class="bullpen-scenario-options">${card('保留結果',base)}${card('本次結果',current)}</div>
     ${controls('',true,true)}`;
 }
@@ -2269,15 +2269,15 @@ function renderResult(preserveTabs = false) {
     const comparison=best&&Math.abs(delta)>=0.005?{name:best["投手"],delta}:null;
     if (best && Math.abs(delta) < 0.005) {
       html += recommendationCard({kind:'neutral', title:`續用 ${s.pitcher} 投球`,
-        text:`與場上投手的差距${delta===0?'為 0':'不到 0.01'} 百分點，維持原投手。${fat}`});
+        text:`最佳候選相差${delta===0?' 0':'不到 0.01'} 百分點。${fat}`});
     } else if (delta > 0 && delta < SUGGEST_GAP) {
       html += recommendationCard({kind:'neutral', title:`續用 ${s.pitcher} 投球`, comparison,
-        text:`候選表現低於換人門檻。${earlyNote}${fat}`});
+        text:`未達換人門檻。${earlyNote}${fat}`});
     } else if (delta > 0) {
       const why=reasonText(pitcherReasons(best, R));
       const warning=best["疲勞"] !== "-" ? `警示 ${best["投手"]}：${best["疲勞"]}` : '';
       html += recommendationCard({title:`換上 ${best["投手"]}`, comparison,
-        text:`相對 ${s.pitcher} 續投，估計接下來 ${R.bullpen.next.length} 棒。${why?`${why}。`:''}${earlyNote}${fat}${warning}`});
+        text:`${why?`${why}。`:''}${earlyNote}${fat}${warning}`});
     } else {
       const title=best?`續用 ${s.pitcher} 投球`:candidateCount?'候選差距尚無估計':'沒有可比較的牛棚投手';
       const note=best?'牛棚沒有估計更好的人選。':candidateCount?'可查看投手樣本與配球。':view==='replay'?'當時的賽前紀錄未提供可比較人選。':'請勾選可用的牛棚投手。';
@@ -2301,8 +2301,7 @@ function renderResult(preserveTabs = false) {
     const context=R.replay_context,actualPitcher=a.pitcher||context?.actual_pitcher||s.pitcher;
     const bench = R.candidates.filter((c) => c["角色"] === "代打");
     const rank = bench.findIndex((c) => c["球員"] === a.batter) + 1;
-    html += `<details class="replay-disclosure" data-reveal-action ${disclosure.action?'open':''}><summary>揭示實際調度</summary><div class="actual"><span class="mut">實際發生：</span>
-      <span>${activeTab==='pen'?`${context?.pitcher_changed?'換上':'續投'} <b>${N(actualPitcher)}</b>`:a.is_ph ? `換上 <b>${N(a.batter)}</b> 代打${rank ? `（系統排名第 ${rank} / ${bench.length}）` : ""}` : `<b>${N(a.batter)}</b> 續打`}</span>
+    html += `<details class="replay-disclosure" data-reveal-action ${disclosure.action?'open':''}><summary>揭示實際調度</summary><div class="actual"><span>${activeTab==='pen'?`${context?.pitcher_changed?'換上':'續投'} <b>${N(actualPitcher)}</b>`:a.is_ph ? `換上 <b>${N(a.batter)}</b> 代打${rank ? `（系統排名第 ${rank} / ${bench.length}）` : ""}` : `<b>${N(a.batter)}</b> 續打`}</span>
       </div>${replayEvidenceAvailable&&activeTab==='ph'&&a.is_ph?'<p class="situation-note" data-observed-fielding role="status">載入接守紀錄…</p>':''}<details data-reveal-outcome ${disclosure.outcome?'open':''}><summary>揭示這個打席的結果</summary><div class="actual"><span>${activeTab==='pen'?N(a.batter)+'：':''}結果 <b>${esc(resultLabel(a.result))}</b></span><span>該打席攻方 WPA <b class="${cls(a.WPA, 0)}">${Number.isFinite(a.WPA)?sign(a.WPA*100,2)+' 百分點':'未提供'}</b></span></div>`;
     if(a.mid_pa_actor_change)html+=`<p class="situation-note">打席中另有換人；結束時為 ${N(a.final_batter)} 對 ${N(a.final_pitcher)}，結果不歸為原人選的完整打席。</p>`;
     html+='</details>';
@@ -2325,13 +2324,12 @@ function renderResult(preserveTabs = false) {
   const tab = S.tab || (view === "defense" ? "pen" : "ph");
   html += `<div class="card evaluation-card" id="evaluationSection" tabindex="-1">`;
   if (showTabs) html += `<div class="tabs"><button data-t="ph" class="${tab === "ph" ? "on" : ""}">代打評估（進攻方）</button><button data-t="pen" class="${tab === "pen" ? "on" : ""}">換投評估（防守方）</button></div>`;
-  else html += `<div class="card-h"><h2 data-icon="chart">${view === "defense" ? "換投評估" : "代打評估"}</h2><span class="hint">${view === "defense" ? "" : ""}</span></div>`;
-  html += `<p class="eligibility-note">${R.view==='replay'?'歷史名單與守位為推估；':''}換人前請確認上場資格。</p>`;
+  else html += `<div class="card-h"><h2 data-icon="chart">${view === "defense" ? "換投評估" : "代打評估"}</h2></div>`;
   html += resultScope(R,activeTab);
-  html += `<nav class="evaluation-nav" aria-label="評估結果導航"><span class="mut">勾選球員加入比較</span><a class="link" href="#candidateCompare">${uiIcon("compare")}比較球員 <span id="compareSelectionCount">${comparisonNames(R,activeTab).size}／${COMPARISON_LIMIT}</span><span aria-hidden="true">↓</span></a></nav><div class="tbl-wrap" tabindex="0" role="region" aria-label="球員評估表，可左右捲動">${activeTab === "pen" ? penTable(R) : phTable(R)}</div></div>`;
+  html += `<nav class="evaluation-nav" aria-label="評估結果導航"><a class="link" href="#candidateCompare">${uiIcon("compare")}比較球員 <span id="compareSelectionCount">${comparisonNames(R,activeTab).size}／${COMPARISON_LIMIT}</span><span aria-hidden="true">↓</span></a></nav><div class="tbl-wrap" tabindex="0" role="region" aria-label="球員評估表，可左右捲動">${activeTab === "pen" ? penTable(R) : phTable(R)}</div></div>`;
   html += `<div id="candidateCompare" tabindex="-1">${comparisonPanel(R,null,activeTab)}</div><div id="fieldingPlans" aria-live="polite"></div><section id="matchupDetails" aria-label="配球與對決明細" tabindex="-1"><div class="matchup-navigation"><a class="comparison-back" id="matchupReturn" href="#evaluationSection">返回球員列表 ↑</a></div><div id="pitchArsenal">${mixCard(R)}</div>`;
   html += `<div class="detail-grid"><div id="pitchChange"></div><div id="detail"></div></div></section>`;
-  html += `<div id="detailStatus" class="sr-only" role="status"></div><div class="foot">${assessmentNotes(R)}<details class="rules-note"><summary>換人規則提醒</summary><ul><li>已退場球員不可再上場；名單須排除已退場與未登錄者。</li><li>代打承接原棒次；替換指定打擊時須確認 DH 資格。</li><li>換投前確認當季的最低投球義務與例外。</li><li>延長局最多 12 局，二壘跑者可依實際局面修改。</li></ul><a href="https://www.cpbl.com.tw/" target="_blank" rel="noopener noreferrer">中職官網頁尾「棒球規則」</a></details></div>`;
+  html += `<div id="detailStatus" class="sr-only" role="status"></div><div class="foot">${assessmentNotes(R)}<details class="rules-note"><summary>換人規則提醒</summary><ul><li>排除未登錄或已退場的球員。</li><li>代打承接原棒次。更換 DH 時須確認資格。</li><li>換投前確認當季的最低投球義務與例外。</li><li>延長局最多 12 局，二壘跑者可依實際局面修改。</li></ul><a href="https://www.cpbl.com.tw/" target="_blank" rel="noopener noreferrer">中職官網頁尾「棒球規則」</a></details></div>`;
   $("#resultBody").innerHTML = html;
   renderBullpenScenarioResult();
   if (view==='replay'&&S.pas?.length) {

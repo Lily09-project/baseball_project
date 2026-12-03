@@ -257,7 +257,7 @@ test('tiny positive differences never become a strong recommendation from SE',()
   const f=fixture();f.context.cands=[{角色:'現任',球員:'Current',預估勝率:0,誤差:0,階層式:0,機器學習:0,樣本球數:1000},
     {角色:'代打',球員:'One',守備:'ok',預估勝率:.00001,誤差:0,階層式:.00001,機器學習:.00001,樣本球數:1000}];
   const rec=f.eval('recommendation(cands)');
-  assert.equal(rec.kind,'neutral');assert.match(rec.text,/不到 0\.01.*維持原人選/);
+  assert.equal(rec.kind,'neutral');assert.match(rec.text,/不到 0\.01 百分點/);
   assert.match(rec.title,/續用.*打擊/);
 });
 test('empty bench differs from candidates whose fielding is unconfirmed',()=>{
@@ -480,6 +480,8 @@ test('compact fielding message retains replacement person, position and extra be
 test('short assessment notes keep distinct cutoffs, missing metadata and historical roster uncertainty',()=>{
  const f=fixture();f.context.result={view:'replay',method:'集成',model_cutoff:'2025-07-01',ml_cutoff:'2025-06-01'};
  const html=f.eval('assessmentNotes(result)');
+ assert.match(html,/^<details\b[^>]*><summary>資料與評估依據<\/summary>/);
+ assert.match(html,/僅用於相對排名/);
  assert.match(html,/2025-07-01/);assert.match(html,/2025-06-01/);assert.match(html,/不含截止日/);
  assert.match(html,/歷史名單與守位可能為推估/);assert.match(html,/階層式模型的估計誤差/);
  assert.match(html,/得分期望的變化，可以為負/);
@@ -717,7 +719,9 @@ test('single-day review preserves the current date scope without reviving the se
  f.eval('historyReplayIndex=async()=>dailyIndex;historyJSON=async file=>files[file];timingData=null;');await f.eval('renderReview()');
  const html=f.node('#reviewBody').innerHTML;
  assert.equal((html.match(/<article /g)||[]).length,1);
- assert.match(html,/查看當日打席/);assert.match(html,/6 局起顯示換人提示/);
+ assert.match(html,/查看當日打席/);
+ assert.doesNotMatch(html,/6 局起顯示換人提示/);
+ assert.match(f.node('#historyMethodScope').textContent,/6 局起顯示換人提示，門檻為 1 個百分點/);
  assert.match(html,new RegExp('data-history-game="'+selected[0].game+'"'));
  assert.doesNotMatch(html,/全聯盟回測|提早建議時的中位數|分歧最大的打席/);
 });

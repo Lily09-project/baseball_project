@@ -44,6 +44,7 @@ async function demoPreview(context) {
     const demo = page.locator(desktop?'#demoPreviewBtn:enabled':'#demoBtn:enabled');
     await demo.waitFor();
     assert.equal(await page.locator(desktop?'#demoBtn':'#demoPreviewBtn').isVisible(),false);
+    assert.equal(await page.locator('#result').isVisible(),desktop);
     if(desktop) {
       const preview=page.locator('.evaluation-demo-preview');
       assert.match(await preview.innerText(),/8 局上[\s\S]*統一 1：2 富邦[\s\S]*二壘有人/);
@@ -81,6 +82,12 @@ async function demoPreview(context) {
       await page.locator('.result-return').click();
       assert.equal(new URL(page.url()).hash, '#workspace');
     }
+    const notes = page.locator('.assessment-notes');
+    assert.equal(await notes.locator('ul').isVisible(),false);
+    await notes.locator('summary').press('Enter');
+    assert.match(await notes.locator('ul').innerText(),/資料範圍/);
+    await notes.locator('summary').press('Enter');
+    assert.equal(await notes.locator('ul').isVisible(),false);
     await assertFits(page);
   } finally {
     await page.close();

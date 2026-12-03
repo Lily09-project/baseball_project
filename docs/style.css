@@ -686,7 +686,6 @@ label.f,.out-setting .f { font-size:var(--font-label); line-height:1.5; }
 .evaluation-nav { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; padding:0 16px 8px; border-bottom:1px solid var(--line); }
 .evaluation-nav .link { display:inline-flex; align-items:center; min-height:44px; padding:4px 9px; color:var(--accent); background:var(--accent-soft); text-decoration:none; }
 #compareSelectionCount { font-variant-numeric:tabular-nums; }
-.evaluation-nav > span { font-size:var(--font-meta); }
 .comparison-back { color:var(--accent); font-size:var(--font-label); min-height:44px; display:inline-flex; align-items:center; text-underline-offset:4px; }
 .comparison-row-notice { display:block; margin-top:6px; font-size:var(--font-meta); color:var(--accent); overflow-wrap:anywhere; }
 #candidateCompare,#evaluationSection { scroll-margin-top:32px; }
@@ -767,7 +766,6 @@ button .ui-icon,.link .ui-icon { flex:none; margin-right:0; }
 /* Search is always directly below the selected-roster summary. */
 #benchFilter,#penFilter { margin:0 0 10px; }
 
-.eligibility-note { margin:10px 16px; color:var(--muted); font-size:var(--font-meta); }
 .fielding-label { display:block; font-size:var(--font-label); }
 .def > span > span,.compare-card .fielding-label + span { display:block; }
 #extraInningHint { font-size:var(--font-meta); line-height:1.6; }
@@ -787,7 +785,7 @@ button .ui-icon,.link .ui-icon { flex:none; margin-right:0; }
 @media(max-width:520px){.lineup-field{aspect-ratio:auto;height:340px;}}
 .lineup-field button span,.lineup-dh button span { display:block;color:var(--muted);font-size:12px;margin-bottom:4px; }
 .lineup-field button strong,.lineup-dh button strong { display:block;font-size:15px;white-space:normal;overflow-wrap:anywhere;line-height:1.35; }
-.lineup-dh{display:flex;align-items:center;gap:16px;padding:16px;}.lineup-dh button{min-width:140px;padding:10px;border-radius:16px;}
+.lineup-dh{padding:16px;}.lineup-dh button{min-width:140px;padding:10px;border-radius:16px;}
 .lineup-pitcher{display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:8px;border-bottom:1px solid var(--line);}.lineup-pitcher button{flex:1;display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:10px;}
 .lineup-row { display:grid;grid-template-columns:26px minmax(0,1fr) 92px 64px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line); }
 .lineup-order{text-align:center;color:var(--muted);font-size:16px;}.lineup-name{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;min-height:46px;padding:8px 10px;overflow-wrap:anywhere;}.lineup-row select{width:100%;min-height:46px;padding:6px;font-size:14px;}.lineup-move{display:flex;gap:2px;}.lineup-move button{width:30px;min-height:44px;padding:0;}
@@ -1868,7 +1866,9 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
 }
 
 /* Evaluation preview and decision summary */
-.evaluation-setup-hint { margin:0; }
+@media(max-width:1000px) {
+  #result:has(#emptyState:not(.hidden) #customEmptyGuide:not([hidden])) { display:none; }
+}
 .evaluation-demo-preview { display:none; }
 .evaluation-guide-copy :is(h3,p) { margin:0; }
 .evaluation-guide-copy h3 { font-size:var(--font-subtitle); color:var(--scoreboard-text); }
@@ -1877,12 +1877,13 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
 .demo-preview-score strong { color:var(--scoreboard-text); }
 .demo-preview-score span { display:block; }
 #demoPreviewStatus { margin:0; grid-column:1/-1; color:var(--scoreboard-muted); }
+#demoPreviewStatus:empty { position:absolute; }
 @media(min-width:1001px) {
   #evaluationPage:has(#emptyState:not(.hidden) #customEmptyGuide:not([hidden])) #demoEntry { display:none; }
   #emptyState:has(#customEmptyGuide:not([hidden])) { max-width:32rem; padding:16px; border-top:1px solid var(--section-line); }
   .evaluation-demo-preview {
     display:grid; grid-template-columns:clamp(72px, 8vw, 104px) minmax(0,1fr); align-items:center;
-    gap:8px 12px; padding:14px; margin-top:10px; border-radius:var(--radius-control);
+    gap:8px 12px; padding:14px; border-radius:var(--radius-control);
     background:var(--scoreboard-bg); color:var(--scoreboard-muted); border-left:3px solid var(--clay);
   }
   .evaluation-demo-preview .btn-demo {

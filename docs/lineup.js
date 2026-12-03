@@ -265,7 +265,7 @@
     q('#lineupApply').disabled=true;
     q('#lineupRecord').disabled=true;
     q('#lineupUndoChange').hidden=true;
-    try{const next=await options.team(name);if(token!==selectTeam.generation)return;teamName=name;roster=next;render();message(get(name).storageError||get(name).corrupt?'保存記錄無法讀取；本次仍可設定，保存時會先備份舊記錄再覆寫。':get(name).identityUnresolved?.length?'舊名單已保留，部分球員需重新選取後套用。':get(name).identityMigrated?'已對應球員身份並保留原名單與棒次，請核對後套用。':'請依實際出賽名單設定。');}
+    try{const next=await options.team(name);if(token!==selectTeam.generation)return;teamName=name;roster=next;render();message(get(name).storageError||get(name).corrupt?'保存記錄無法讀取；本次仍可設定，保存時會先備份舊記錄再覆寫。':get(name).identityUnresolved?.length?'舊名單已保留，部分球員需重新選取後套用。':get(name).identityMigrated?'已對應球員身份並保留原名單與棒次，請核對後套用。':'');}
     catch{if(token!==selectTeam.generation)return;if(roster)render();else q('#lineupStatus').textContent='名單暫時無法載入';message('球員名單載入失敗，請重新選隊。',true);}
     finally{if(token===selectTeam.generation){options.element.removeAttribute('aria-busy');q('#lineupApply').disabled=!roster;q('#lineupChangeConfirm').checked=false;q('#lineupChangeStatus').textContent='';if(roster)renderChanges();}}
   }
