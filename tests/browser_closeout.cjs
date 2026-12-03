@@ -110,6 +110,19 @@ async function evaluation(page) {
   await result.locator('.result-scope').waitFor();
   assert.match(await result.innerText(), /後續 3 棒/);
   assert.equal(await result.locator('.sb-inning small').innerText(), '局下');
+  await page.locator('#roleSeg [data-r="1"]').press('Enter');
+  await page.locator('#pitchCount').fill('110');
+  await evaluate.press('Enter');
+  const sensitivity = result.locator('.fatigue-sensitivity');
+  await sensitivity.locator('summary').press('Enter');
+  assert.equal(await sensitivity.evaluate(el=>el.open),true);
+  assert.deepEqual(await sensitivity.locator('h3').allTextContents(),['含疲勞調整','不含疲勞調整']);
+  assert.match(await sensitivity.innerText(),/1\.00 百分點門檻/);
+  await assertFits(page);
+  await page.locator('#roleSeg [data-r="0"]').press('Enter');
+  await evaluate.press('Enter');
+  await result.locator('.result-scope').waitFor();
+  assert.equal(await sensitivity.count(),0,'no sensitivity panel when fatigue contributes zero');
   const select = page.locator('#myPitcher');
   const current = await select.inputValue();
   const values = await select.locator('option:enabled').evaluateAll(options => options.map(o => o.value));
@@ -290,6 +303,15 @@ async function historical(page) {
   await page.locator('#resultBody[data-replay-pa="2026-003-h007"]').waitFor();
   assert.equal(await page.evaluate(()=>S.last.candidates.filter(row=>
     row['守備說明'].startsWith('需由 ')&&row['守備說明'].includes('板凳已無備用捕手')).length),3);
+
+  const fatigued=new URL('?replay=2026-05-15&game=2026-100&pa=2026-100-a025&decision=pen',base);
+  await page.goto(fatigued.href);
+  const panel=page.locator('#resultBody[data-replay-pa="2026-100-a025"] .fatigue-sensitivity');
+  await panel.locator('summary').press('Enter');
+  assert.match(await panel.locator('summary').innerText(),/建議不同/);
+  assert.match(await panel.locator('.fatigue-option').nth(0).innerText(),/換上.*[\s\S]*\+1\.42 百分點/);
+  assert.match(await panel.locator('.fatigue-option').nth(1).innerText(),/續用.*[\s\S]*−1\.17 百分點/);
+  await assertFits(page);
 }
 
 async function lineupAcrossRosterReload(browser) {

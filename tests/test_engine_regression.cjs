@@ -66,6 +66,26 @@ test('starter accepts only boolean or omitted/null and preserves explicit reliev
  for(const starter of [null,undefined])assert.equal(typeof e.evaluate({...body,starter}).situation.starter,'boolean');
  const reliever=e.evaluate({...body,starter:false});assert.equal(reliever.bullpen.rows[0].疲勞調整,0);
 });
+test('fatigue sensitivity holds the pool and leverage fixed and can change the recommended pitcher',async()=>{
+ const e=await engine(path.join(root,'docs/engine.js'),path.join(root,'docs/data/model.json'));
+ const rows=[
+   {角色:'場上',投手:'Current',預估失分:.5,疲勞調整:.2,守方勝率增減:0},
+   {角色:'牛棚',投手:'First',預估失分:.35,疲勞調整:0,守方勝率增減:1.5},
+   {角色:'牛棚',投手:'Second',預估失分:.45,疲勞調整:.3,守方勝率增減:.5},
+ ];
+ const report=e.bullpenFatigueSensitivity(rows,10,1);
+ assert.equal(report.current,'Current');
+ assert.equal(report.withFatigue.replacement,'First');
+ assert.equal(report.withoutFatigue.replacement,'Second');
+ assert.ok(Math.abs(report.withoutFatigue.delta-1.5)<1e-12);
+ assert.equal(report.changesRecommendation,true);
+ assert.equal(e.bullpenFatigueSensitivity(rows.slice(0,2),10,1).withoutFatigue.replacement,null);
+ assert.equal(e.bullpenFatigueSensitivity(rows,0,1).withoutFatigue.delta,0);
+ assert.equal(e.bullpenFatigueSensitivity(rows,10,1.5).withFatigue.replacement,'First');
+ assert.equal(e.bullpenFatigueSensitivity(rows.map(row=>({...row,疲勞調整:0})),10,1),null);
+ assert.equal(e.bullpenFatigueSensitivity([{...rows[0],疲勞調整:null},...rows.slice(1)],10,1),null);
+ assert.equal(e.bullpenFatigueSensitivity(rows.slice(0,1),10,1),null);
+});
 test('situations outside the valid range are rejected, never silently scored with league averages',async()=>{
  const e=await engine(path.join(root,'docs/engine.js'),path.join(root,'docs/data/model.json'));
  const teams=e.model().teams,bat=teams[0],fld=teams[1],mine=e.model().rosters[bat],opp=e.model().rosters[fld];
