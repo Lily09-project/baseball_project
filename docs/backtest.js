@@ -59,38 +59,74 @@ const BacktestView = (() => {
     return `<div class="bt-strip-wrap"><table class="bt-strip"><caption class="sr-only">各局系統建議與實際換人</caption><thead><tr><th scope="col"></th>${innings.map(i=>`<th scope="col" class="${i>=6?'late':''}">${i}</th>`).join('')}</tr></thead>`+
       `<tbody><tr><th scope="row">系統建議</th>${innings.map(i=>cell(i,'sys')).join('')}</tr><tr><th scope="row">實際換人</th>${innings.map(i=>cell(i,'act')).join('')}</tr></tbody></table></div>`;
   }
-  function timeline({element,pas,marks,team,open,threshold=1,disclosure=()=>({}),setDisclosure=()=>{}}){
-    let kind='pen', filter='all', selected=null;
+  function timeline({element,pas,marks,team,open,threshold=1,preferences={},disclosure=()=>({}),setDisclosure=()=>{}}){
+    let {kind='pen', filter='all', moreOpen=false} = preferences;
+    let selected=null;
     function render(){
       const rows=decisions(pas,marks,team,kind,threshold).map((r,index)=>({...r,index})),groups=cells(rows);
       rows.forEach((r,i)=>{r.firstPrompt=r.suggested&&(!rows[i-1]?.suggested||rows[i-1].incumbent!==r.incumbent);});
-      const labels={both:'有建議、有換人',system:'只有建議',actual:'只有換人',neither:'無建議、未換人',unknown:'無法評估',outside:'6 局前'};
+      const labels={all:'調度重點',both:'有建議、有換人',system:'只有建議',actual:'只有換人',neither:'無建議、未換人',unknown:'無法評估',outside:'6 局前'};
       const visible=filter==='all'?rows.filter(r=>r.actual||r.suggested):groups[filter];
       const event=r=>`<button type="button" class="bt-event" data-bt-pa="${esc(r.pa.pa_id)}" aria-pressed="${selected===r.pa.pa_id}"><span>${r.pa.inning}局${r.pa.half==='away'?'上':'下'} · ${r.pa.outs}出局</span><span>${N(r.incumbent||'原人選未知')}</span><span class="bt-prompt${r.suggested?' is-sys':''}">${r.suggested?'◇ '+(r.firstPrompt?'本段首次提示 ':'持續提示 ')+gainSign(r.gain)+' 百分點':r.eligible?'— 未達門檻':esc(r.reason)}</span><span class="${r.actual?'is-act':''}">${r.actual?'● 實際換人':'○ 實際未換'}</span></button>`;
+      const filterButton = key => `<button type="button" data-bt-filter="${key}" aria-pressed="${filter===key}">${labels[key]}${key==='all'?'':`<strong>${groups[key].length}</strong>`}</button>`;
+      const quickFilters = ['all','system','actual'];
+      const extraActive = !quickFilters.includes(filter);
+      const emptyMessage = filter==='all'
+        ? '這場目前沒有可顯示的調度重點。'
+        : `「${labels[filter]}」沒有符合的打席。`;
+      const empty = `<div class="bt-empty">
+        <p role="status">${emptyMessage}</p>
+        ${filter==='all'?'':'<button type="button" data-bt-reset>回到調度重點</button>'}
+      </div>`;
       element.innerHTML=`<div class="bt-kind"><button type="button" data-bt-kind="pen" aria-pressed="${kind==='pen'}">換投回顧</button><button type="button" data-bt-kind="ph" aria-pressed="${kind==='ph'}">換打回顧</button></div>
-        <div class="bt-groups" aria-label="依決策打席分類">${Object.entries(labels).map(([key,label])=>`<button type="button" data-bt-filter="${key}" aria-pressed="${filter===key}">${label}<strong>${groups[key].length}</strong></button>`).join('')}<button type="button" data-bt-filter="all" aria-pressed="${filter==='all'}">全部</button></div>
+        <div class="bt-filter-bar" role="group" aria-label="依決策打席分類">
+          <div class="bt-groups">${quickFilters.map(filterButton).join('')}</div>
+          <details class="bt-more-filters" ${moreOpen?'open':''}>
+            <summary>更多篩選${extraActive?`<span class="bt-active-filter">${labels[filter]}</span>`:''}</summary>
+            <div class="bt-groups">${Object.keys(labels).filter(key=>!quickFilters.includes(key)).map(filterButton).join('')}</div>
+          </details>
+        </div>
         ${strip(rows)}
-        <div class="bt-lanes" aria-hidden="true"><span>時點</span><span>原人選</span><span>系統建議</span><span>實際調度</span></div>
-        <div class="bt-timeline" aria-label="依時間排列的決策">${visible.length?promptRuns(visible).map(run=>run.length===1?event(run[0]):`<details class="bt-prompt-run"><summary>${run[0].pa.inning}局起 · ${N(run[0].incumbent)}連續 ${run.length} 打席提示（未實際換人）</summary>${run.map(event).join('')}</details>`).join(''):'<p>此分類沒有收錄打席。</p>'}</div>
+        ${visible.length?'<div class="bt-lanes" aria-hidden="true"><span>時點</span><span>原人選</span><span>系統建議</span><span>實際調度</span></div>':''}
+        <div class="bt-timeline" aria-label="依時間排列的決策">${visible.length?promptRuns(visible).map(run=>run.length===1?event(run[0]):`<details class="bt-prompt-run"><summary>${run[0].pa.inning}局起 · ${N(run[0].incumbent)}連續 ${run.length} 打席提示（未實際換人）</summary>${run.map(event).join('')}</details>`).join(''):empty}</div>
         <div class="bt-decision" aria-live="polite"></div>`;
-      element.querySelectorAll('[data-bt-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.btKind;filter='all';selected=null;render();});
-      element.querySelectorAll('[data-bt-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.btFilter;selected=null;render();});
+      const more = element.querySelector('.bt-more-filters');
+      if(more) more.ontoggle=()=>{
+        if(more.isConnected){moreOpen=more.open;preferences.moreOpen=more.open;}
+      };
+      function updateFilter(nextKind, nextFilter, trigger) {
+        kind=nextKind; filter=nextFilter; selected=null;
+        moreOpen=!!element.querySelector('.bt-more-filters')?.open;
+        Object.assign(preferences,{kind,filter,moreOpen});
+        render();
+        if(trigger) element.querySelector(trigger)?.focus({preventScroll:true});
+      }
+      element.querySelectorAll('[data-bt-kind]').forEach(b=>b.onclick=()=>updateFilter(b.dataset.btKind,'all',`[data-bt-kind="${b.dataset.btKind}"]`));
+      element.querySelectorAll('[data-bt-filter]').forEach(b=>b.onclick=()=>updateFilter(kind,b.dataset.btFilter,`[data-bt-filter="${b.dataset.btFilter}"]`));
+      element.querySelectorAll('[data-bt-reset]').forEach(button=>button.onclick=()=>{
+        updateFilter(kind,'all');
+        element.querySelector('[data-bt-filter="all"]').focus();
+      });
       element.querySelectorAll('[data-bt-jump]').forEach(b=>b.onclick=()=>{
         let target=element.querySelector(`[data-bt-pa="${b.dataset.btJump}"]`);
-        if(!target){filter='all';render();target=element.querySelector(`[data-bt-pa="${b.dataset.btJump}"]`);}
+        if(!target){updateFilter(kind,'all');target=element.querySelector(`[data-bt-pa="${b.dataset.btJump}"]`);}
         target?.closest('details')?.setAttribute('open','');
-        target?.click();target?.scrollIntoView?.({block:'center'});
+        target?.click();
       });
-      element.querySelectorAll('[data-bt-pa]').forEach(b=>b.onclick=()=>{
+      element.querySelectorAll('[data-bt-pa]').forEach(b=>b.onclick=event=>{
         selected=b.dataset.btPa; const r=rows.find(r=>r.pa.pa_id===selected),p=r.pa;
         element.querySelectorAll('[data-bt-pa]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
         const detail=element.querySelector('.bt-decision'),selectedPid=selected,state=disclosure(selectedPid);
-        detail.innerHTML=`<h4>決策前 · ${p.inning}局${p.half==='away'?'上':'下'} ${p.bat_score}：${p.fld_score}（攻：守）</h4><p>${N(r.incumbent||'原人選未知')} ${r.best?'與 '+N(r.best)+' 比較':'尚無可評估候選'} · ${r.gain===null?esc(r.reason):'估計相對差 '+gainSign(r.gain)+' 百分點'}</p><button type="button" data-bt-open>查看當時完整人選比較</button><details data-bt-action ${state.action?'open':''}><summary>揭示實際調度</summary><p>${r.actual?'實際換上 '+N(kind==='pen'?(p.start_pitcher||p.pitcher):(p.start_batter||p.batter)):'實際續留原人選'}</p><details data-bt-outcome ${state.outcome?'open':''}><summary>揭示這個打席的結果</summary><p>${esc(outcome(p.result))} · 攻方 WPA ${sign(Number.isFinite(p.WPA)?p.WPA*100:null)} 百分點</p>${p.mid_pa_actor_change?'<p class="mut">打席中另有換人，結果不歸為原人選的完整打席。</p>':''}<p class="mut">未發生的另一選擇結果仍未知。</p></details></details>`;
+        detail.innerHTML=`<h4 tabindex="-1">決策前 · ${p.inning}局${p.half==='away'?'上':'下'} ${p.bat_score}：${p.fld_score}（攻：守）</h4><p>${N(r.incumbent||'原人選未知')} ${r.best?'與 '+N(r.best)+' 比較':'尚無可評估候選'} · ${r.gain===null?esc(r.reason):'估計相對差 '+gainSign(r.gain)+' 百分點'}</p><button type="button" data-bt-open>查看當時完整人選比較</button><details data-bt-action ${state.action?'open':''}><summary>揭示實際調度</summary><p>${r.actual?'實際換上 '+N(kind==='pen'?(p.start_pitcher||p.pitcher):(p.start_batter||p.batter)):'實際續留原人選'}</p><details data-bt-outcome ${state.outcome?'open':''}><summary>揭示這個打席的結果</summary><p>${esc(outcome(p.result))} · 攻方 WPA ${sign(Number.isFinite(p.WPA)?p.WPA*100:null)} 百分點</p>${p.mid_pa_actor_change?'<p class="mut">打席中另有換人，結果不歸為原人選的完整打席。</p>':''}<p class="mut">未發生的另一選擇結果仍未知。</p></details></details>`;
         const action=detail.querySelector('[data-bt-action]'),outcomeDetails=detail.querySelector('[data-bt-outcome]');
         action.ontoggle=()=>{setDisclosure('action',action.open,selectedPid);if(!action.open)outcomeDetails.open=false;};
         outcomeDetails.ontoggle=()=>setDisclosure('outcome',outcomeDetails.open,selectedPid);
         detail.querySelector('[data-bt-open]').onclick=()=>open(selected,kind);
-        if(typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(max-width:600px)').matches)detail.scrollIntoView?.({block:'start'});
+        if(event?.detail===0 || (typeof window!=='undefined'&&window.matchMedia('(max-width:600px)').matches)){
+          const heading=detail.querySelector('h4');
+          heading.focus({preventScroll:true});
+          heading.scrollIntoView({block:'start'});
+        }
       });
     }
     render();

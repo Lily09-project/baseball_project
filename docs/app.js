@@ -632,7 +632,12 @@ function updateReplayURL(game, pa, decision, date, screen=replayScreen()) {
   const url = replayURL(game,pa,decision,date);
   const browser=window.history;
   if(url.href===location.href) {
-    browser.replaceState({...browser.state,replayScreen:screen},'',url);
+    const previous = browser.state?.replayScreen;
+    if(previous?.page==='review' && screen.page==='review' && previous.sub!==screen.sub) {
+      browser.pushState({replayScreen:screen},'',url);
+    } else {
+      browser.replaceState({...browser.state,replayScreen:screen},'',url);
+    }
     return;
   }
   browser.replaceState({...browser.state,replayScreen:replayScreen()},'',location.href);
@@ -732,7 +737,7 @@ async function showFeaturePage(page, sub, {fromLocation=false} = {}) {
   if(!fromLocation){
     const screen=replayScreen(page,reviewSub), target=replayLocation();
     if(!replay)updateReplayURL(null,null,null,page==='review'&&HISTORY_DATE!==DEFAULT_HISTORY_DATE?HISTORY_DATE:null,screen);
-    else if(target&&!target.pa)updateReplayURL(null,null,null,HISTORY_DATE,screen);
+    else if(!target?.pa)updateReplayURL(null,null,null,HISTORY_DATE,screen);
   }
   if(page==='review')backtestSub=reviewSub;
   $('#lineupPage').hidden=page!=='lineup';$('#reviewPage').hidden=page!=='review'||replay;$('#evaluationPage').hidden=!main;
@@ -761,8 +766,12 @@ async function showFeaturePage(page, sub, {fromLocation=false} = {}) {
 let replayLocationGeneration=0;
 async function restoreReplayLocation(event, catalogue) {
   const target=replayLocation();
-  const screen=window.history.state?.replayScreen;
+  const state=window.history.state;
+  const screen=state?.replayScreen;
   const reviewSub=screen?.page==='review'&&screen.sub==='replay'?'replay':'season';
+  const timelineReturn=state?.timelineReturn;
+  const returnToTimeline=timelineReturn&&event?.type==='popstate'&&S.mode==='replay'&&reviewSub==='season'&&
+    timelineReturn.game===S.game&&timelineReturn.pa===S.pa;
   if(event?.type==='popstate'&&window.history.state==null&&String(location.href).includes('#')) {
     // 頁內錨點跳轉會新增沒有畫面狀態的歷史項目；補上目前畫面，保留目前結果、選取與分頁。
     window.history.replaceState({replayScreen:replayScreen()},'',location.href);
@@ -777,6 +786,17 @@ async function restoreReplayLocation(event, catalogue) {
   const token=++replayLocationGeneration;
   const entry=++entryGeneration;
   const navigation=featureGeneration;
+  async function restoreReviewScreen() {
+    const opening=showFeaturePage('review',reviewSub,{fromLocation:true});
+    const expected=featureGeneration;
+    await opening;
+    if (!returnToTimeline||token!==replayLocationGeneration||expected!==featureGeneration) return;
+    const timeline=$$('#reviewBody [data-decision-timeline]').find(el=>el.dataset.decisionTimeline===timelineReturn.game);
+    const row=timeline&&[...timeline.querySelectorAll('[data-bt-pa]')].find(el=>el.dataset.btPa===timelineReturn.pa);
+    if (!row) return;
+    row.closest('.bt-prompt-run')?.setAttribute('open','');
+    row.click();
+  }
   if (!target) {
     if(['lineup','evaluation'].includes(screen?.page)&&['general','team'].includes(screen.audience)){
       audienceMode=screen.audience;
@@ -786,7 +806,7 @@ async function restoreReplayLocation(event, catalogue) {
       if(entry===entryGeneration&&expected===featureGeneration)await setAudienceMode(screen.audience);
     } else if (screen?.page==='review'||currentPage()==='review') {
       setHistoryDate(DEFAULT_HISTORY_DATE);
-      await showFeaturePage('review',reviewSub,{fromLocation:true});
+      await restoreReviewScreen();
     }
     return;
   }
@@ -794,7 +814,7 @@ async function restoreReplayLocation(event, catalogue) {
   if (token!==replayLocationGeneration||navigation!==featureGeneration) return;
   const knownDate=setHistoryDate(target.replay);
   if (knownDate && !target.pa && !target.game && !target.decision) {
-    await showFeaturePage('review',reviewSub,{fromLocation:true});
+    await restoreReviewScreen();
     return;
   }
   let index;
@@ -1440,6 +1460,7 @@ function renderHistoryContext(){
  box.innerHTML=`<div class="review-stats" style="margin-top:16px">${stat(p.consecutive_days_before,'賽前連續出賽天數')}${stat(p.rest_days,'完整休息天數')}${stat(p.workload3,pitcher?'近三天球數':'近三天打席')}${stat(p.games14,'近14天出賽場數')}</div>${fatigue}<p>近14天：${pitcher?`${p.bf14} 打席 · ${p.so14} 三振 · ${p.bb14} 保送 · ${p.pitches14} 球`:`${p.pa14} 打席 · ${p.hits14} 安打 · ${p.so14} 三振`}</p><p class="mut">最後出賽 ${esc(p.last_date)}</p><details><summary>出賽與負荷紀錄</summary><ul>${p.log.map(x=>`<li>${esc(x.date)} · ${x.count} ${pitcher?'球':'打席'}</li>`).join('')||'<li>近14天沒有出賽。</li>'}</ul></details>`;
 }
 let historyReviewGeneration=0;
+const reviewTimelineStates = new Map();
 async function renderReview(){
   const token=++historyReviewGeneration,box=$('#reviewBody'),name=$('#reviewTeam').value;
   box.innerHTML='<p role="status">載入當日比賽…</p>';
@@ -1453,7 +1474,10 @@ async function renderReview(){
     $('#historyMethodScope').textContent=`${index.schedule.length} 場、${index.pa_count} 個打席。6 局起，估計差達 1 個百分點才顯示換人提示。逐球模型截止於 ${index.ml_cutoff.replaceAll('-','/')} 前。`;
     if(typeof PlayerIdentity!=='undefined'&&currentPage()==='review')PlayerIdentity.setContext(data[0]?.replay.players||historyContext?.players||{});
     box.innerHTML=data.map(({g,replay})=>{
-      return `<article class="card"><div class="card-h replay-match-heading"><div><h3>${teamDot(g.away)}${esc(g.away)} vs ${teamDot(g.home)}${esc(g.home)}</h3><p class="mut">${replay.pas.length} 個打席 · 6 局起顯示換人提示</p></div><button class="btn-primary" type="button" data-history-game="${esc(g.game)}">查看當日打席 →</button></div><div class="card-b"><div data-decision-timeline="${esc(g.game)}"></div><div class="history-actions"><details data-history-score="${esc(g.game)}" ${historyDisclosure.scores.has(g.game)?'open':''}><summary>揭示賽後比分</summary><p>${g.away_score}：${g.home_score}（客：主）</p></details><a href="https://www.cpbl.com.tw/box?gameSno=${Number(g.game.split('-')[1])}&kindCode=A&year=${historySeason}" target="_blank" rel="noopener noreferrer">官方紀錄 ↗</a></div></div></article>`;
+      return `<article class="card review-match"><div class="card-h replay-match-heading"><div>
+        <p class="review-match-meta"><time datetime="${esc(HISTORY_DATE)}">${HISTORY_DATE.replaceAll('-','/')}</time> · ${replay.pas.length} 個打席</p>
+        <h3><span>${teamDot(g.away)}<small>客隊</small> ${esc(g.away)}</span><span aria-hidden="true">vs</span><span>${teamDot(g.home)}<small>主隊</small> ${esc(g.home)}</span></h3>
+        <p class="mut">6 局起顯示換人提示</p></div><button class="btn-primary" type="button" data-history-game="${esc(g.game)}">查看當日打席 →</button></div><div class="card-b"><div data-decision-timeline="${esc(g.game)}"></div><div class="history-actions"><details data-history-score="${esc(g.game)}" ${historyDisclosure.scores.has(g.game)?'open':''}><summary>揭示賽後比分</summary><p>${g.away_score}：${g.home_score}（客：主）</p></details><a href="https://www.cpbl.com.tw/box?gameSno=${Number(g.game.split('-')[1])}&kindCode=A&year=${historySeason}" target="_blank" rel="noopener noreferrer">官方紀錄 ↗</a></div></div></article>`;
     }).join('')||'<p>此隊當日無收錄比賽。</p>';
     if(!timingData)box.insertAdjacentHTML('beforeend','<p class="mut" role="status">系統建議標記暫時無法載入；實際紀錄仍可查看。</p><button type="button" id="timingRetry">重新載入建議</button>');
     if($('#timingRetry'))$('#timingRetry').onclick=()=>{timingData=null;renderReview();};
@@ -1466,14 +1490,13 @@ async function renderReview(){
     });
     if(typeof BacktestView!=='undefined')for(const {g,replay} of data){
       const element=$(`[data-decision-timeline="${g.game}"]`);
-      BacktestView.timeline({element,disclosure:pa=>historyDisclosure.select(pa),setDisclosure:(part,open,pa)=>historyDisclosure.setFor(pa,part,open),pas:replay.pas,marks:timingData?.games?.[g.game],team:name,threshold:SUGGEST_GAP,
-        open:async(pa,kind)=>{
-          await showFeaturePage('review','replay');
-          if(S.mode!=='replay')return;
-          if(S.game!==g.game||!S.pas)await loadGame(g.game,{scroll:false});
-          if(S.mode!=='replay'||S.game!==g.game||!S.pas)return;
-          clearReplayFilters();
-          await selectReplayPA(pa,kind);
+      const key = JSON.stringify([HISTORY_DATE, name, g.game]);
+      if (!reviewTimelineStates.has(key)) reviewTimelineStates.set(key, {});
+      BacktestView.timeline({element, preferences:reviewTimelineStates.get(key),disclosure:pa=>historyDisclosure.select(pa),setDisclosure:(part,open,pa)=>historyDisclosure.setFor(pa,part,open),pas:replay.pas,marks:timingData?.games?.[g.game],team:name,threshold:SUGGEST_GAP,
+        open:(pa,kind)=>{
+          window.history.replaceState({...window.history.state,timelineReturn:{game:g.game,pa}},'',location.href);
+          updateReplayURL(g.game,pa,kind,HISTORY_DATE,replayScreen('review','replay'));
+          return restoreReplayLocation();
         }});
     }
   }catch{if(token===historyReviewGeneration)box.innerHTML='<p role="alert">當日資料載入失敗。</p><button id="historyRetry" type="button">重新載入</button>';if($('#historyRetry'))$('#historyRetry').onclick=renderReview;}
@@ -1977,7 +2000,10 @@ function renderResult(preserveTabs = false) {
         <p id="replayPaPosition" tabindex="-1" role="status"></p>
         <button type="button" id="replayNext" aria-label="下一打席">下一打席 ›</button>
       </div>
-      <button type="button" id="replayShare" class="replay-share">複製連結</button>
+      <div class="replay-actions">
+        <button type="button" id="replayOverview">回當日總覽</button>
+        <button type="button" id="replayShare" class="replay-share">複製連結</button>
+      </div>
       <input id="replayShareURL" aria-label="打席分享連結" readonly hidden>
       <span id="replayShareStatus" role="status"></span>
     </div>`:''}
@@ -2074,6 +2100,12 @@ function renderResult(preserveTabs = false) {
   if (view==='replay'&&S.pas?.length) {
     syncReplayNavigation(visibleReplayPAs(pitcherChanges(S.pas)));
     $('#replayShare').onclick=copyReplayLink;
+    $('#replayOverview').onclick=async()=>{
+      const opening=showFeaturePage('review','season');
+      const expected=featureGeneration;
+      await opening;
+      if (expected===featureGeneration) $('#reviewTitle').focus({preventScroll:true});
+    };
   }
   const action=$('[data-reveal-action]'),outcome=$('[data-reveal-outcome]'),disclosurePa=S.pa;
   const observedFielding=$('[data-observed-fielding]');

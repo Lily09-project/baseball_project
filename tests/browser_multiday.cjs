@@ -53,6 +53,12 @@ async function checkReplayHistory(browser) {
     await page.goto(url.href);
     const result=page.locator('#resultBody');
     await result.locator('.scoreboard').waitFor();
+    await result.getByRole('button',{name:'回當日總覽'}).press('Enter');
+    await page.locator('#reviewTitle:focus').waitFor();
+    assert.equal(await page.locator('#replayDate').inputValue(),date.date);
+    assert.equal(new URL(page.url()).searchParams.get('pa'),null);
+    await page.goBack();
+    await page.locator('#resultBody[data-replay-pa="'+pa+'"]').waitFor();
     await result.locator('.tabs [data-t=ph]').click();
     await page.locator('#resultBody[data-replay-decision=ph]').waitFor();
     await page.goBack();
@@ -171,12 +177,81 @@ async function check(browser,width) {
     await page.waitForFunction(n=>document.querySelector('#replayDate').options.length===n,catalog.days.length);
     await page.locator('#reviewBody .replay-match-heading').first().waitFor();
     await fits();
+    const matchCard = page.locator('.review-match').first();
+    assert.equal(await matchCard.locator('[data-bt-filter=all]').innerText(),'調度重點');
+    if (width===390) {
+      for (const selector of ['[data-history-game]','.bt-strip-wrap']) {
+        const bounds = await matchCard.locator(selector).boundingBox();
+        assert.ok(bounds.y>=0 && bounds.y+bounds.height<=844,selector+' stays in the mobile first screen');
+      }
+    }
+    await matchCard.locator('[data-bt-filter=system]').press('Enter');
+    const emptyState = matchCard.locator('.bt-empty');
+    assert.match(await emptyState.locator('[role=status]').innerText(),/只有建議.*沒有符合/);
+    assert.equal(await matchCard.locator('.bt-event').count(),0);
+    await emptyState.getByRole('button',{name:'回到調度重點'}).press('Enter');
+    const highlights = matchCard.locator('[data-bt-filter=all]');
+    assert.equal(await highlights.getAttribute('aria-pressed'),'true');
+    assert.equal(await highlights.evaluate(el=>el===document.activeElement),true);
+    assert.ok(await matchCard.locator('.bt-event').count()>0);
+    const openTimelineComparison = async () => {
+      const overview = page.url();
+      const event = matchCard.locator('.bt-event:visible').first();
+      const pa = await event.getAttribute('data-bt-pa');
+      await event.press('Enter');
+      const heading = matchCard.locator('.bt-decision h4');
+      assert.equal(await heading.evaluate(el=>el===document.activeElement),true);
+      await page.waitForFunction(()=> {
+        const el=document.activeElement, rect=el.getBoundingClientRect();
+        return el.matches('.bt-decision h4') &&
+          rect.top>=document.querySelector('.site-header').getBoundingClientRect().bottom &&
+          rect.bottom<=innerHeight;
+      });
+      await page.keyboard.press('Tab');
+      const open = matchCard.locator('[data-bt-open]');
+      assert.equal(await open.evaluate(el=>el===document.activeElement),true);
+      await page.keyboard.press('Enter');
+      const result = page.locator('#resultBody[data-replay-pa]');
+      await result.waitFor();
+      assert.equal(await result.getAttribute('data-replay-pa'),pa);
+      assert.equal(new URL(page.url()).searchParams.get('pa'),pa);
+      await page.goBack();
+      await matchCard.waitFor();
+      assert.equal(page.url(),overview,'one Back returns directly to the originating overview');
+      await page.waitForFunction(id=>{
+        const active=document.activeElement;
+        const rect=active.getBoundingClientRect();
+        return active.matches('.bt-decision h4')
+          && Array.from(document.querySelectorAll('[data-bt-pa][aria-pressed=true]')).some(row=>row.dataset.btPa===id)
+          && rect.top>=document.querySelector('.site-header').getBoundingClientRect().bottom
+          && rect.bottom<=innerHeight;
+      },pa);
+    };
+    await openTimelineComparison();
     await page.locator('#replayDate').selectOption('2026-04-01');
     await page.locator('#reviewBody .replay-match-heading').first().waitFor();
     assert.match(await page.locator('#reviewTitle').innerText(),/2026\/04\/01/);
     assert.match(page.url(),/replay=2026-04-01/);
     assert.ok(requests.some(p=>p.endsWith('/day-2026-04-01/index.json')));
     assert.ok(!requests.some(p=>p.includes('/day-2026-05-15/')),'unselected day stays unloaded');
+    const moreFilters=page.locator('.bt-more-filters').first();
+    await moreFilters.locator('summary').press('Enter');
+    const noChange=moreFilters.locator('[data-bt-filter=neither]');
+    await noChange.press('Enter');
+    assert.ok(await noChange.evaluate(button=>button===document.activeElement));
+    await moreFilters.locator('summary').press('Enter');
+    await page.locator('[data-history-score] summary').first().press('Enter');
+    await page.locator('[data-history-game]').first().click();
+    await page.locator('#replayPaTitle').waitFor();
+    await page.goBack();
+    await page.locator('.bt-active-filter').first().waitFor();
+    assert.equal(await noChange.getAttribute('aria-pressed'),'true');
+    assert.equal(await moreFilters.evaluate(el=>el.open),false);
+    assert.equal(await page.locator('[data-history-score]').first().evaluate(el=>el.open),true);
+    assert.equal(new URL(page.url()).searchParams.get('replay'),'2026-04-01');
+    await openTimelineComparison();
+    assert.equal(await noChange.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('[data-history-score]').first().evaluate(el=>el.open),true);
     const link=page.locator('#replayFeatured');
     const april=catalog.days.find(row=>row.date==='2026-04-01');
     assert.match(await link.getAttribute('href'),new RegExp(april.case.pa));
@@ -184,6 +259,9 @@ async function check(browser,width) {
     await page.locator('#resultBody .scoreboard').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('pa'),april.case.pa);
     assert.equal(await page.locator('[data-reveal-outcome]').evaluate(el=>el.open),false);
+    const returnToOverview=page.getByRole('button',{name:'回當日總覽'});
+    assert.ok((await returnToOverview.boundingBox()).height>=44);
+    await fits();
     await page.locator('.replay-extra-filters summary').click();
     await page.locator('#replayMargin').selectOption('0');
     const ids=await page.locator('#paList [data-p]').evaluateAll(nodes=>nodes.map(node=>node.dataset.p));
