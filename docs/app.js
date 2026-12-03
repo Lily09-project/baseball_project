@@ -2000,7 +2000,10 @@ function renderResult(preserveTabs = false) {
         <p id="replayPaPosition" tabindex="-1" role="status"></p>
         <button type="button" id="replayNext" aria-label="下一打席">下一打席 ›</button>
       </div>
-      <button type="button" id="replayShare" class="replay-share">複製連結</button>
+      <div class="replay-actions">
+        <button type="button" id="replayOverview">回當日總覽</button>
+        <button type="button" id="replayShare" class="replay-share">複製連結</button>
+      </div>
       <input id="replayShareURL" aria-label="打席分享連結" readonly hidden>
       <span id="replayShareStatus" role="status"></span>
     </div>`:''}
@@ -2097,6 +2100,12 @@ function renderResult(preserveTabs = false) {
   if (view==='replay'&&S.pas?.length) {
     syncReplayNavigation(visibleReplayPAs(pitcherChanges(S.pas)));
     $('#replayShare').onclick=copyReplayLink;
+    $('#replayOverview').onclick=async()=>{
+      const opening=showFeaturePage('review','season');
+      const expected=featureGeneration;
+      await opening;
+      if (expected===featureGeneration) $('#reviewTitle').focus({preventScroll:true});
+    };
   }
   const action=$('[data-reveal-action]'),outcome=$('[data-reveal-outcome]'),disclosurePa=S.pa;
   const observedFielding=$('[data-observed-fielding]');
