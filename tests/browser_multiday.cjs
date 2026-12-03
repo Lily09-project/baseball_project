@@ -203,6 +203,14 @@ async function check(browser,width) {
       await page.goBack();
       await matchCard.waitFor();
       assert.equal(page.url(),overview,'one Back returns directly to the originating overview');
+      await page.waitForFunction(id=>{
+        const active=document.activeElement;
+        const rect=active.getBoundingClientRect();
+        return active.matches('.bt-decision h4')
+          && Array.from(document.querySelectorAll('[data-bt-pa][aria-pressed=true]')).some(row=>row.dataset.btPa===id)
+          && rect.top>=document.querySelector('.site-header').getBoundingClientRect().bottom
+          && rect.bottom<=innerHeight;
+      },pa);
     };
     await openTimelineComparison();
     await page.locator('#replayDate').selectOption('2026-04-01');
