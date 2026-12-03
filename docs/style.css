@@ -991,10 +991,13 @@ button .ui-icon,.link .ui-icon { flex:none; margin-right:0; }
 .history-background { margin:20px 0; }
 .history-background>summary { cursor:pointer;padding:12px 0; }
 .bt-kind,.bt-groups { display:flex;gap:8px;flex-wrap:wrap;margin:12px 0; }
-.bt-kind button,.bt-groups button,.bt-decision button,#modelValidation button { padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);cursor:pointer;min-height:44px; }
+.bt-kind button,.bt-groups button,.bt-decision button,.bt-empty button,#modelValidation button { padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);cursor:pointer;min-height:44px; }
 .bt-kind button[aria-pressed="true"],.bt-groups button[aria-pressed="true"] { background:var(--accent);color:var(--on-accent); }
 .bt-groups button strong { display:block;font-size:20px; }
 .bt-timeline { display:grid;gap:6px;max-height:420px;overflow:auto; }
+.bt-empty { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:8px 0; }
+.bt-empty p { margin:0; color:var(--muted); font-size:var(--font-body); }
+.bt-empty button { color:var(--accent); }
 .bt-event { display:grid;grid-template-columns:100px 1fr 1.5fr 1fr;gap:10px;text-align:left;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer; }
 .bt-event[aria-pressed="true"] { border-color:var(--accent);background:var(--panel-2); }
 .bt-prompt { font-variant-numeric:tabular-nums; }
