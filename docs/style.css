@@ -999,6 +999,7 @@ button .ui-icon,.link .ui-icon { flex:none; margin-right:0; }
 .bt-event[aria-pressed="true"] { border-color:var(--accent);background:var(--panel-2); }
 .bt-prompt { font-variant-numeric:tabular-nums; }
 .bt-decision { margin-top:16px; }
+.bt-decision h4:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .bt-decision details { margin:12px 0;padding:12px;border-left:3px solid var(--line); }
 .bt-models { display:grid;gap:12px;margin:20px 0; }
 .bt-models>div { display:grid;grid-template-columns:minmax(130px,1fr) 2fr;gap:8px;padding:14px 0;border-bottom:1px solid var(--line); }
