@@ -1818,3 +1818,9 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
   .comparison > .card-h h2 { grid-column:1/-1; }
   .comparison .candidate-chart-key { margin-inline-end:102px; gap:4px; font-size:11px; }
 }
+/* 不支援 :has() 的舊瀏覽器（iOS Safari 15.4 以前）：手機仍顯示標題列與返回連結 */
+@supports not selector(:has(*)) {
+  @media (max-width:1000px) {
+    .result-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-inline:8px; margin-bottom:8px; }
+  }
+}
