@@ -39,7 +39,13 @@ async function mobileDemo(context) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({width, height:640});
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.addInitScript(() => localStorage.setItem('matchup-theme','dark'));
     await page.goto(base);
+    assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches),true);
+    const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    assert.match(scheme,/^(?:only light|light only)$/);
+    assert.equal(await page.locator('[data-theme-toggle], [data-set-theme]').count(),0);
     const demo = page.locator('#demoBtn:enabled');
     await demo.waitFor();
     const bounds = await demo.boundingBox();
