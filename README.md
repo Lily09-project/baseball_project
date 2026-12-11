@@ -165,6 +165,10 @@
 | 測試 | Python `unittest`、Node.js 內建測試、Playwright 瀏覽器腳本 | Playwright 為選用，只在瀏覽器驗收時需要 |
 | 持續整合與部署 | GitHub Actions、GitHub Pages | 每個 PR 與 `main` 都跑離線檢查；`main` 的 `/docs` 即線上網站 |
 
+### 前端設計參考
+
+評估介面採用 [shadcn/ui](https://github.com/shadcn-ui/ui) 的資訊卡分層、[Tabler](https://github.com/tabler/tabler) 的表格工具列、[Tremor](https://github.com/tremorlabs/tremor-npm) 的橫向數值比較，以及 [Primer](https://github.com/primer/css) 的計數徽章。這些做法以站內原生 HTML、CSS 和 JavaScript 實作。
+
 ## 本機執行
 
 只看網站與使用已匯出的靜態評估，不需下載原始資料或訓練模型：
