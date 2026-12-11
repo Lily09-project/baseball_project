@@ -86,7 +86,7 @@
 | **2026 單日分析** | 從 8 個比賽日按日期或情境找案例，可依比分、壘況、調度類型或球員篩選。先看賽前評估，再揭示實際調度和代打後接守。可複製該打席連結 |
 | **球隊配置備份** | 下載或匯入同隊同季的草稿，包含待確認的接守守位。匯入後可先檢視與調整，再套用到評估頁 |
 | **代打與調度紀錄** | 評估頁可預覽代打與接守。實際調度與逐次復原在「設定換人」操作。有未確認守位時，先發配置會標記「接守待確認」。未套用名單時，首次記錄以畫面上的完整先發草稿為起點 |
-| **介面與無障礙** | 淺色／深色主題；手機、平板與桌面版面；評估完成後螢幕閱讀器會讀出結論；按鈕與欄位有可讀的名稱 |
+| **介面與無障礙** | 淺色介面；手機、平板與桌面版面；評估完成後螢幕閱讀器會讀出結論；按鈕與欄位有可讀的名稱 |
 
 ![代打候選表：每位候選列出 2026 成績與對魔力藍的對戰紀錄](assets/readme/matchup-notes.png)
 
@@ -198,7 +198,7 @@ python scripts/run_ci.py                 # 前端、靜態資料、文件、追�
 python -m unittest discover -s tests     # 完整 Python：先依 CI 說明設定資料與舊批次權重
 ```
 
-- **測試內容**：`tests/` 有 37 份 Python 測試（31 份不需原始資料、6 份需要原始資料）與 19 份 JavaScript 測試及瀏覽器腳本。新增 Python 測試沒列入 `scripts/run_ci.py` 的清單時，CI 會中止。
+- **測試內容**：`tests/` 有 37 份 Python 測試（31 份不需原始資料、6 份需要原始資料）與 18 份 JavaScript 測試及瀏覽器腳本。新增 Python 測試沒列入 `scripts/run_ci.py` 的清單時，CI 會中止。
 - **自動檢查**：每個 Pull Request 與 `main` 的推送都會在 GitHub Actions 執行 `PR validation`（`offline-checks`），內容與 `python scripts/run_ci.py --require-no-raw` 相同，不需要原始資料。
 - **瀏覽器驗收**：`tests/browser_closeout.cjs`、`tests/browser_multiday.cjs` 以 Playwright 在桌面與 320／390 px 寬度操作換打、換投、名單與多日回放；執行方式見 [docs/ci-validation.md](docs/ci-validation.md)。
 - **瀏覽器支援**：自動化驗收使用 Chromium；iPhone Safari 以實機確認。
