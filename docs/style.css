@@ -1506,8 +1506,8 @@ table.t td { border-bottom-color: var(--rf-line); }
   }
   .evaluation-guide-copy h2 { color:var(--scoreboard-muted); }
   .demo-preview-score strong { color:var(--scoreboard-text); }
-  #demoPreviewBtn { display:inline-flex; align-items:center; margin-top:12px; background:#f3f7ff; color:#12274e; border-color:transparent; }
-  #demoPreviewBtn:hover:not(:disabled) { background:var(--accent-soft); }
+  #emptyState:has(:where(#customEmptyGuide:not([hidden]))) #demoPreviewBtn { display:inline-flex; align-items:center; margin-top:12px; background:#f3f7ff; color:#12274e; border-color:transparent; }
+  #emptyState #demoPreviewBtn:hover:not(:disabled) { background:var(--accent-soft); }
   #demoPreviewBtn:focus-visible { outline-color:#ffc38d; }
 }
 @media (max-width:1000px) {

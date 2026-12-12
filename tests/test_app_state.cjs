@@ -1231,6 +1231,17 @@ test('demo picks the due batter when a saved lineup labels options by batting or
  assert.equal(f.eval("selectByLabel('#dueBatter','胡金龍')"),true);assert.equal(select.value,'c');
  assert.equal(f.eval("selectByLabel('#dueBatter','棒')"),false);
 });
+test('demo reports a missing DH option in both layouts without running an evaluation',async()=>{
+ const f=fixture();
+ f.eval(`currentPage=()=> 'evaluation'; S.ready=true; audienceMode='general';
+  $('#myTeam').value=DEMO.myTeam; $('#oppTeam').value=DEMO.oppTeam;
+  applySituation=async()=>scenarioGeneration;
+  selectByLabel=id=>id!=='#duePos';
+  evaluateCustom=()=>{throw Error('missing DH must not evaluate');}`);
+ await f.eval('loadDemo()');
+ assert.match(f.node('#demoStatus').textContent,/確認打者守位/);
+ assert.equal(f.node('#demoPreviewStatus').textContent,f.node('#demoStatus').textContent);
+});
 test('replay shortcut explains when the current list has no system suggestion',()=>{
  const f=fixture();f.eval('openFirstSuggestion()');
  assert.match(f.node('#replayFirstStatus').textContent,/沒有建議換人/);

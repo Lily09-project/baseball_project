@@ -252,7 +252,7 @@ async function loadDemo() {
   if(applied!==scenarioGeneration||page!==featureGeneration||currentPage()!=='evaluation')return;
   if (!S.ready || $('#myTeam').value !== DEMO.myTeam || $('#oppTeam').value !== DEMO.oppTeam) { demoFeedback('示範球隊無法載入，請自行設定局面。'); return; }
   if (!selectByLabel('#oppPitcher', DEMO.pitcher) || !selectByLabel('#dueBatter', DEMO.batter)) { demoFeedback('已帶入示範局面，請自行選擇投打人選。'); return; }
-  if (!selectByLabel('#duePos', POS.DH)) return;
+  if (!selectByLabel('#duePos', POS.DH)) { demoFeedback('已帶入示範局面，請確認打者守位後再評估。'); return; }
   demoFeedback();
   await evaluateCustom({focusResult:true});
 }
