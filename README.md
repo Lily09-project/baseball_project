@@ -183,7 +183,7 @@ python download_data.py      # 下載 Rebas 2024–2026 逐球資料、ldkrsi �
 python start_server.py       # 開啟 http://127.0.0.1:8000（Windows 也可雙擊「啟動系統.bat」）
 ```
 
-`start_server.py` 的自訂評估使用與網站相同的 2026 球季批次（`models/2026/`）。相同批次的網頁與 Python 評估可用 `python tests/verify_decisions.py --custom-only` 驗證。2026 批次的 18 個情境中，候選排序一致，所檢查欄位的最大絕對誤差約為 1.02 × 10⁻¹⁴。已公開的歷史比賽可由回放 API 讀取原匯出結果。離線重新計算歷史結果需要對應的月初權重和批次合約。重現 2024–2025 v5 批次須先從維護者的本機封存取回原始模型。
+`start_server.py` 的自訂評估使用與網站相同的 2026 球季批次（`models/2026/`）。相同批次的網頁與 Python 評估可用 `python tests/verify_decisions.py --custom-only` 驗證。2026 批次的 30 個情境涵蓋不同局數、比分、連投天數、疲勞與近況權重，候選排序一致，所檢查欄位的最大絕對誤差約為 1.02 × 10⁻¹⁴。已公開的歷史比賽可由回放 API 讀取原匯出結果。離線重新計算歷史結果需要對應的月初權重和批次合約。重現 2024–2025 v5 批次須先從維護者的本機封存取回原始模型。
 
 訓練好的 2026 季後模型在 `models/2026/`。現有功能可直接使用。如需重現實驗，從[三季資料驗收](docs/qa/data-2026-20261114/README.md)與[2026 月初模型及換投時機回測](docs/qa/timing-2026/README.md)查閱資料、截止日及批次。[舊 v5 訓練指南](docs/training-v5.md)可重現 2024–2025 批次。
 

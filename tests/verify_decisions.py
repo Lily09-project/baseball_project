@@ -29,16 +29,25 @@ def main():
     for i,bat in enumerate(teams):
         fld=teams[(i+1)%len(teams)];b=roster[bat];p=roster[fld]
         for pc,starter,empty in [(0,False,True),(30,False,False),(105,True,False)]:
-            cases.append(dict(inning=7,half='home',outs=1,bases=3,bat_score=2,fld_score=3,
+            case = dict(inning=7,half='home',outs=1,bases=3,bat_score=2,fld_score=3,
                               pitcher=p['pitchers'][0]['name'],due=b['hitters'][0]['name'],due_pos='DH',
                               bench=[] if empty else [h['name'] for h in b['hitters'][1:4]],
                               bat_team=bat,fld_team=fld,next_batters=[h['name'] for h in b['hitters'][:3]],
-                              pen=[] if empty else [h['name'] for h in p['pitchers'][1:3]],pitch_count=pc,starter=starter))
+                              pen=[] if empty else [h['name'] for h in p['pitchers'][1:3]],pitch_count=pc,starter=starter)
+            cases.append(case)
+            if pc == 30:
+                cases.append(dict(
+                    case, inning=9, bat_score=3, fld_score=3, recent_weight=0.4,
+                    fatigue_d2=0.020, fatigue_d3=0.035,
+                    streaks={name: 1 + index for index, name in enumerate(case['pen'])},
+                ))
+            elif starter:
+                cases.append(dict(case, inning=2, bat_score=0, fld_score=4, recent_weight=0.2))
     (out/'cases.json').write_text(json.dumps(cases,ensure_ascii=False),encoding='utf8')
     subprocess.run([os.environ.get('NODE_BINARY','node'),'tests/compute_static.js',str(out/'cases.json'),str(out/'static.json')],cwd=ROOT,check=True)
     static=json.loads((out/'static.json').read_text(encoding='utf8'))
     m=server.model_for(server.FULL);ml=mlmodel.get(server.FULL);max_error=0.0
-    for body,result in zip(cases,static):
+    for body,result in zip(cases,static,strict=True):
         sit=custom_situation(**server.validate_evaluation(body),date=server.FULL)
         local=server.build_result(sit,m,ml)
         for key,identity in [('candidates','球員'),('bullpen','投手')]:
