@@ -1,5 +1,9 @@
 # 一球兩面 | 臨場用人決策
 
+2026 年八個回放日的條件式改位備案採用公開的 2023、2024 年 ldkrsi 守位紀錄與各場賽前的捕手紀錄。共 39 個打席有 60 個備案，未納入推薦或排名。未列出備案代表證據不足，仍須確認當日登錄、守位與退場資格。
+
+如需重建，先在乾淨的資料目錄依下方說明執行 `python download_data.py`，再執行 `python scripts/rebuild_public_fielding.py --out public-plans`。輸出目錄必須尚未存在。核對各日 `fielding-plans.json` 的來源雜湊、回放索引與內容後才能發布。這項操作不覆寫原始回放或重新訓練模型。
+
 [![PR validation](https://github.com/Lily09-project/baseball_project/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/Lily09-project/baseball_project/actions/workflows/pr-checks.yml)
 [![網站](https://img.shields.io/badge/%E7%B6%B2%E7%AB%99-GitHub%20Pages-1e3a8a)](https://lily09-project.github.io/baseball_project/)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776AB)](requirements.txt)
