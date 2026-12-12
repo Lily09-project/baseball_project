@@ -144,8 +144,26 @@ async function evaluation(page) {
 async function lineup(context) {
   const first = await context.newPage(), second = await context.newPage();
   await openLineup(first);
+  const jump = first.locator('#lineupJumpOrder');
+  const applyBar = first.locator('.lineup-apply-bar');
+  assert.match(await first.locator('#lineupFilled').innerText(),/9\/9/);
+  assert.equal(await jump.isVisible(),width<=900);
+  if (width<=600) {
+    await first.locator('#lineupFilled').click();
+    await first.evaluate(()=>window.scrollTo(0,0));
+    const viewport = first.viewportSize();
+    const apply = await first.locator('#lineupApply').boundingBox();
+    assert.ok(apply.y+apply.height<=viewport.height,'a valid draft can be applied without scrolling past the roster');
+    await jump.press('Enter');
+    const orderTitle = first.locator('#lineupOrderTitle');
+    assert.equal(await orderTitle.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await applyBar.evaluate(el=>getComputedStyle(el).position),'static',
+      'keyboard focus in the lineup is unobscured by the action bar');
+    await assertFits(first);
+  }
   await first.locator('#lineupApply').press('Enter');
   await first.getByText('配置已套用並保存。').waitFor();
+  assert.equal(await applyBar.getAttribute('data-ready'),null);
   await openLineup(second);
   const starting = await first.locator('#lineupRows [data-pick="0"]').innerText();
   await first.locator('[data-move="0"][data-step="1"]').press('Enter');
