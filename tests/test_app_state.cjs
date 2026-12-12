@@ -16,7 +16,11 @@ function fixture() {
     PitchChange:{mount:o=>context.lastMount=o,staticResult:()=>{}},fetch:async()=>({ok:true,json:async()=>({})})};
   let code = fs.readFileSync(path.join(__dirname,'../docs/app.js'),'utf8');
   code = code.slice(0,code.lastIndexOf('init().catch'));
-  vm.createContext(context); vm.runInContext(code,context);
+  vm.createContext(context);
+  for (const file of ['api','replay-ui','player-ui','evaluation-ui']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../docs',file+'.js'),'utf8'),context);
+  }
+  vm.runInContext(code,context);
   return {context,node,eval:s=>vm.runInContext(s,context)};
 }
 const deferred = ()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -1263,4 +1267,16 @@ test('evaluation previews explain fielding without recording a substitution',()=
  assert.match(html,/承接原棒次/);
  assert.doesNotMatch(html,/<button|data-apply-sub/);
  assert.equal(f.eval("pinchHitPreview({view:'replay'},previewRow)"),'');
+});
+
+test('shared reads still enforce the requested replay batch and validator', async () => {
+  const f = fixture();
+  let calls = 0;
+  f.context.fetch = async () => ({ok:true, json: async () => ({batch_id:'first', n:++calls})});
+  await f.eval("json('day.json',{replayBatch:'first'})");
+  await assert.rejects(f.eval("json('day.json',{replayBatch:'second'})"), /批次不同/);
+  assert.equal(calls, 1);
+  await f.eval("json('day.json',{replayBatch:'first'})");
+  await assert.rejects(f.eval("json('day.json',{validate(){throw Error('schema')}})"), /schema/);
+  assert.equal(calls, 2);
 });

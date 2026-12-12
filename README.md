@@ -1,5 +1,9 @@
 # 一球兩面 | 臨場用人決策
 
+2026 年八個回放日的條件式改位備案採用公開的 2023、2024 年 ldkrsi 守位紀錄與各場賽前的捕手紀錄。共 39 個打席有 60 個備案，未納入推薦或排名。未列出備案代表證據不足，仍須確認當日登錄、守位與退場資格。
+
+如需重建，先在乾淨的資料目錄依下方說明執行 `python download_data.py`，再執行 `python scripts/rebuild_public_fielding.py --out public-plans`。輸出目錄必須尚未存在。核對各日 `fielding-plans.json` 的來源雜湊、回放索引與內容後才能發布。這項操作不覆寫原始回放或重新訓練模型。
+
 [![PR validation](https://github.com/Lily09-project/baseball_project/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/Lily09-project/baseball_project/actions/workflows/pr-checks.yml)
 [![網站](https://img.shields.io/badge/%E7%B6%B2%E7%AB%99-GitHub%20Pages-1e3a8a)](https://lily09-project.github.io/baseball_project/)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776AB)](requirements.txt)
@@ -179,7 +183,7 @@ python download_data.py      # 下載 Rebas 2024–2026 逐球資料、ldkrsi �
 python start_server.py       # 開啟 http://127.0.0.1:8000（Windows 也可雙擊「啟動系統.bat」）
 ```
 
-`start_server.py` 的自訂評估使用與網站相同的 2026 球季批次（`models/2026/`）。已公開的歷史比賽可由回放 API 讀取原匯出結果。離線重新計算歷史結果需要對應的月初權重和批次合約。重現 2024–2025 v5 批次須先從維護者的本機封存取回原始模型。
+`start_server.py` 的自訂評估使用與網站相同的 2026 球季批次（`models/2026/`）。相同批次的網頁與 Python 評估可用 `python tests/verify_decisions.py --custom-only` 驗證。2026 批次的 30 個情境涵蓋不同局數、比分、連投天數、疲勞與近況權重，候選排序一致，所檢查欄位的最大絕對誤差約為 1.02 × 10⁻¹⁴。已公開的歷史比賽可由回放 API 讀取原匯出結果。離線重新計算歷史結果需要對應的月初權重和批次合約。重現 2024–2025 v5 批次須先從維護者的本機封存取回原始模型。
 
 訓練好的 2026 季後模型在 `models/2026/`。現有功能可直接使用。如需重現實驗，從[三季資料驗收](docs/qa/data-2026-20261114/README.md)與[2026 月初模型及換投時機回測](docs/qa/timing-2026/README.md)查閱資料、截止日及批次。[舊 v5 訓練指南](docs/training-v5.md)可重現 2024–2025 批次。
 
@@ -252,6 +256,7 @@ python -m unittest discover -s tests     # 完整 Python：先依 CI 說明設�
 
 | 日期 | 內容 |
 |---|---|
+| 12/12 | 網頁版驗證三棒、守位、疲勞與近況權重。每次讀取回放快取都重新核對該日批次。拆分資料存取、回放、球員附註與評估表格，保留 v5 權重及原有排名公式。 |
 | 11/29 | 隊色延伸到單日分析的比賽標題與比賽清單；價值分數徽章與候選列滑過效果精修；iPhone Safari 實機確認；`main` 啟用分支保護與 secret scanning；README 截圖更新 |
 | 11/28 | 轉播式記分板（隊色標記、上下半局箭頭、進攻方底線）、「與現任比較」標出領先候選、標題與情境欄位加上線條圖示；評估工作區精修與公開倉庫檔案檢查 |
 | 11/27 | 首頁載入中提示；單日分析建議標記圓點的點擊範圍加大 |
