@@ -26,7 +26,7 @@ test('fixed day exports every PA once and hashes every lazy-loaded file',()=>{
  assert.equal(count,235);assert.equal(changed,30);assert.equal(index.pa_count,count);assert.equal(index.pitcher_changes,changed);
 });
 test('a fixed day file is fetched on demand rather than preloading all decisions',()=>{
- const app=fs.readFileSync(path.join(__dirname,'../docs/app.js'),'utf8');
+ const app=fs.readFileSync(path.join(__dirname,'../docs/api.js'),'utf8');
  assert.match(app,/historyJSON\(index.files\[pa\],\{date\}\)/);
  assert.doesNotMatch(app,/Promise\.all\(Object\.values\(index.files\)/);
 });
