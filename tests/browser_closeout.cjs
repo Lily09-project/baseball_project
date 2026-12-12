@@ -161,8 +161,20 @@ async function lineup(context) {
       'keyboard focus in the lineup is unobscured by the action bar');
     await assertFits(first);
   }
-  await first.locator('#lineupApply').press('Enter');
-  await first.getByText('配置已套用並保存。').waitFor();
+  const applyButton = first.locator('#lineupApply');
+  const savedMessage = first.getByText('配置已套用並保存。');
+  if (width<500) {
+    await first.locator('#lineupFilled').tap();
+    await first.evaluate(()=>window.scrollTo(0,0));
+    await applyButton.tap();
+    await savedMessage.waitFor();
+    const message = await savedMessage.boundingBox();
+    assert.ok(message.y>=0 && message.y+message.height<=first.viewportSize().height,
+      'touching Apply keeps its confirmation on screen');
+  } else {
+    await applyButton.press('Enter');
+    await savedMessage.waitFor();
+  }
   assert.equal(await applyBar.getAttribute('data-ready'),null);
   await openLineup(second);
   const starting = await first.locator('#lineupRows [data-pick="0"]').innerText();

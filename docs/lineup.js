@@ -358,6 +358,7 @@
     };
     q('#lineupApply').onclick=async()=>{
       if(applying)return;applying=true;try{
+      q('#lineupApply').focus({preventScroll:true});
       const s=get(teamName),old=s.confirmed,next=clone(s.draft);
       if(old?.retired?.length){
         next.retired=[...old.retired];
