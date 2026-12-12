@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#172554">
-<link rel="stylesheet" href="style.css?v=light-only-20261211">
+<link rel="stylesheet" href="style.css?v=review-filters-20261212">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%231e40af'/><path d='M9 9c4 4 4 10 0 14M23 9c-4 4-4 10 0 14' stroke='white' stroke-width='2' fill='none'/></svg>">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
@@ -279,11 +279,15 @@
     </div>
     <div class="card empty" id="emptyState">
       <div id="customEmptyGuide">
-        <div class="evaluation-guide-copy">
-          <h2>設定局面後按「評估」</h2>
-        </div>
         <div class="evaluation-guide-field" aria-hidden="true">
           <span class="guide-infield"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <div class="evaluation-guide-copy">
+          <h2>示範情境</h2>
+          <p class="demo-preview-score"><span>8 局上</span><strong>統一 1：2 富邦</strong></p>
+          <p>一出局，二壘有人</p>
+          <button type="button" class="btn-demo" id="demoPreviewBtn" aria-describedby="demoPreviewStatus" disabled>評估示範 →</button>
+          <p id="demoPreviewStatus" role="status"></p>
         </div>
       </div>
       <div id="replayEmptyGuide" hidden>
@@ -302,7 +306,7 @@
     <summary>資料與使用說明</summary>
     <div class="site-info-body">
       <p>逐球資料與 2026 守位：<a href="https://github.com/rebas-tw/rebas.tw-open-data" target="_blank" rel="noopener noreferrer">野球革命 Rebas Sports</a>（<a href="https://github.com/rebas-tw/rebas.tw-open-data/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">ODC-By v1.0</a>）。2022–2024 守位資料：<a href="https://github.com/ldkrsi/cpbl-opendata" target="_blank" rel="noopener noreferrer">ldkrsi/cpbl-opendata</a>（<a href="licenses/ldkrsi-MIT.txt" target="_blank" rel="noopener noreferrer">MIT 授權</a>）。2025 守位與球員連結來源為中華職棒官網。</p>
-      <p>主題、群組、先發配置與預設保存在此瀏覽器。關閉分頁或重新整理會重置本場調度；瀏覽器設定不會跨裝置同步。</p>
+      <p>群組、名單與預設保存在此瀏覽器。重新整理或關閉分頁會重置本場調度。</p>
       <p>結果為對決估計；今日可上場名單與換人資格須自行確認。<a href="https://github.com/Lily09-project/baseball_project#readme" target="_blank" rel="noopener noreferrer">方法、研究依據與使用限制</a></p>
     </div>
   </details>
@@ -314,13 +318,13 @@
 <script src="pitcher-groups.js?v=review-fixes-20261126"></script>
 <script src="motion.js?v=20261023-motion1"></script>
 <script src="lineup.js?v=result-polish-20261202"></script>
-<script src="backtest.js?v=20261114-2026"></script>
+<script src="backtest.js?v=review-filters-20261212"></script>
 <script src="bullpen-plan.js?v=20261026-1"></script>
 <script src="bullpen-plan-ui.js?v=availability-20261116"></script>
 <script src="api.js?v=20261212"></script>
 <script src="replay-ui.js?v=20261212"></script>
 <script src="player-ui.js?v=20261212"></script>
 <script src="evaluation-ui.js?v=20261212"></script>
-<script src="app.js?v=20261212-fielding"></script>
+<script src="app.js?v=decision-card-20261212"></script>
 </body>
 </html>

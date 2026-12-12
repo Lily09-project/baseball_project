@@ -170,6 +170,31 @@ async function check(browser,width) {
     await page.locator('[data-entry=review]').click();
     await page.waitForFunction(n=>document.querySelector('#replayDate').options.length===n,catalog.days.length);
     await page.locator('#reviewBody .replay-match-heading').first().waitFor();
+    const timeline=page.locator('[data-decision-timeline]').first();
+    const moreFilters=timeline.locator('.bt-more-filters');
+    const summary=moreFilters.locator('summary');
+    const outside=moreFilters.locator('[data-bt-filter=outside]');
+    const all=timeline.locator('[data-bt-filter=all]');
+    assert.equal(await outside.isHidden(),true);
+    assert.equal(await all.getAttribute('aria-pressed'),'true');
+    if(width===390) assert.ok((await timeline.locator('.bt-timeline').boundingBox()).y<844,
+      'the decision timeline starts on the first screen at 390 × 844');
+    if(process.env.BASEBALL_SCREENSHOT_DIR) await page.screenshot({
+      path:path.join(process.env.BASEBALL_SCREENSHOT_DIR,`review-${width}.png`)});
+    await summary.press('Enter');
+    await outside.waitFor();
+    await outside.press('Enter');
+    assert.equal(await outside.getAttribute('aria-pressed'),'true');
+    assert.equal(await outside.evaluate(el=>el===document.activeElement),true);
+    await summary.press('Enter');
+    assert.match(await summary.innerText(),/6 局前/);
+    assert.equal(await outside.isHidden(),true);
+    const hitting=timeline.locator('[data-bt-kind=ph]');
+    await hitting.press('Enter');
+    assert.equal(await hitting.getAttribute('aria-pressed'),'true');
+    assert.equal(await hitting.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await all.getAttribute('aria-pressed'),'true');
+    assert.doesNotMatch(await summary.innerText(),/6 局前/);
     await fits();
     await page.locator('#replayDate').selectOption('2026-04-01');
     await page.locator('#reviewBody .replay-match-heading').first().waitFor();

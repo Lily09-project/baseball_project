@@ -665,7 +665,11 @@ test('single-day review preserves the current date scope without reviving the se
  f.eval('historyReplayIndex=async()=>dailyIndex;historyJSON=async file=>files[file];timingData=null;');await f.eval('renderReview()');
  const html=f.node('#reviewBody').innerHTML;
  assert.equal((html.match(/<article /g)||[]).length,1);
- assert.match(html,/查看當日打席/);assert.match(html,/6 局起顯示換人提示/);
+ assert.match(html,/查看當日打席/);
+ assert.match(html,/<time datetime="2026-10-04">2026\/10\/04<\/time>/);
+ assert.match(html,/客隊.*主隊/);
+ assert.doesNotMatch(html,/6 局起/);
+ assert.match(f.node('#historyMethodScope').textContent,/6 局起.*1 個百分點/);
  assert.match(html,new RegExp('data-history-game="'+selected[0].game+'"'));
  assert.doesNotMatch(html,/全聯盟回測|提早建議時的中位數|分歧最大的打席/);
 });
@@ -1135,11 +1139,33 @@ test('concise recommendation keeps sample and model-disagreement states without 
  const f=fixture();
  f.context.cands=[{角色:'現任',球員:'Current',預估勝率:0,階層式:0,機器學習:0,樣本球數:1000},
  {角色:'代打',球員:'Next',守備:'ok',預估勝率:2,階層式:2,機器學習:2,樣本球數:10}];
- assert.match(f.eval('recommendation(cands).title'),/^Next 代打　\+2\.00 百分點$/);
+ assert.equal(f.eval('recommendation(cands).title'),'Next 代打');
+ assert.match(f.eval('recommendationCard(recommendation(cands))'),/Next 相對現任[\s\S]*\+2\.00[\s\S]*換人門檻/);
  assert.match(f.eval('recommendation(cands).text'),/樣本有限/);
  f.context.cands[1].機器學習=-1;
  assert.match(f.eval('recommendation(cands).text'),/模型排序不同/);
  assert.doesNotMatch(f.eval('recommendation(cands).text'),/已驗證|保證|完整且沒問題/);
+});
+
+test('quick candidate bars preserve direction and share a scale',()=>{
+ const f=fixture();
+ f.context.result={candidates:[
+  {角色:'現任',球員:'Current'},
+  {角色:'代打',球員:'Below',守備:'ok',相對現任:-4},
+  {角色:'代打',球員:'Above',守備:'ok',相對現任:2},
+  {角色:'代打',球員:'Ineligible',守備:'unknown',相對現任:10}
+ ]};
+ const html=f.eval("decisionQuickCompare(result,'ph')");
+ assert.match(html,/class="pos" style="--quick-bar:25\.0000%"/);
+ assert.match(html,/class="neg" style="--quick-bar:50\.0000%"/);
+ assert.ok(html.indexOf('Above')<html.indexOf('Below'));
+ assert.doesNotMatch(html,/Ineligible/);
+ f.context.result.candidates[1].相對現任=0;
+ f.context.result.candidates[2].相對現任=-0.001;
+ const close=f.eval("decisionQuickCompare(result,'ph')");
+ assert.match(close,/>0\.00<\/b> 百分點/);
+ assert.match(close,/減少不到 0\.01/);
+ assert.equal((close.match(/--quick-bar:/g)||[]).length,1);
 });
 
 test('capacity worksheet edits preserve a displayed comparison and a pending evaluation',async()=>{
@@ -1205,6 +1231,17 @@ test('demo picks the due batter when a saved lineup labels options by batting or
  assert.equal(f.eval("selectByLabel('#dueBatter','林佳緯')"),true);assert.equal(select.value,'b');assert.equal(changed,1);
  assert.equal(f.eval("selectByLabel('#dueBatter','胡金龍')"),true);assert.equal(select.value,'c');
  assert.equal(f.eval("selectByLabel('#dueBatter','棒')"),false);
+});
+test('demo reports a missing DH option in both layouts without running an evaluation',async()=>{
+ const f=fixture();
+ f.eval(`currentPage=()=> 'evaluation'; S.ready=true; audienceMode='general';
+  $('#myTeam').value=DEMO.myTeam; $('#oppTeam').value=DEMO.oppTeam;
+  applySituation=async()=>scenarioGeneration;
+  selectByLabel=id=>id!=='#duePos';
+  evaluateCustom=()=>{throw Error('missing DH must not evaluate');}`);
+ await f.eval('loadDemo()');
+ assert.match(f.node('#demoStatus').textContent,/確認打者守位/);
+ assert.equal(f.node('#demoPreviewStatus').textContent,f.node('#demoStatus').textContent);
 });
 test('replay shortcut explains when the current list has no system suggestion',()=>{
  const f=fixture();f.eval('openFirstSuggestion()');

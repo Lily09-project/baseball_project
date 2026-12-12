@@ -35,7 +35,7 @@ async function navigationWhileLoading(context) {
   } finally {finish();await page.close();}
 }
 
-async function mobileDemo(context) {
+async function demoPreview(context) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({width, height:640});
@@ -46,8 +46,11 @@ async function mobileDemo(context) {
     const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
     assert.match(scheme,/^(?:only light|light only)$/);
     assert.equal(await page.locator('[data-theme-toggle], [data-set-theme]').count(),0);
-    const demo = page.locator('#demoBtn:enabled');
+    const desktop = width >= 1001;
+    const demo = page.locator(desktop ? '#demoPreviewBtn:enabled' : '#demoBtn:enabled');
     await demo.waitFor();
+    assert.equal(await page.locator(desktop ? '#demoBtn' : '#demoPreviewBtn').isVisible(),false);
+    if (desktop) assert.match(await page.locator('.demo-preview-score').innerText(),/8 局上[\s\S]*統一 1：2 富邦/);
     const bounds = await demo.boundingBox();
     assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 640,
       'the demo button must be visible on initial load without scrolling');
@@ -57,24 +60,35 @@ async function mobileDemo(context) {
     assert.equal((await page.locator('#resultBody .sb-inning').innerText()).trim(), '8\n局上');
     await page.waitForFunction(() => document.activeElement.id === 'result');
     assert.equal(await page.locator('#resultBody .scoreboard').isVisible(), true);
-    const resultHeading = page.getByRole('heading', {name:'評估結果',exact:true});
     const recommendation = page.locator('#resultBody .reco');
     assert.match(await recommendation.innerText(), /續用 林佳緯.*\s[\s\S]*\+0\.92 百分點[\s\S]*1\.00 百分點/);
-    await page.waitForFunction(() => {
-      const top = document.querySelector('.site-header').getBoundingClientRect().bottom;
-      const heading = document.querySelector('#resultHeading').getBoundingClientRect();
-      const summary = document.querySelector('#resultBody .reco').getBoundingClientRect();
-      return heading.top >= top && summary.bottom <= innerHeight;
-    });
-    assert.ok(await resultHeading.isVisible());
-    const candidate = page.locator('.evaluation-table tbody tr:visible').filter({hasText:'陳鏞基'}).first();
-    const [difference, score] = await Promise.all([
-      candidate.locator('.evaluation-value').boundingBox(),
-      candidate.locator('.evaluation-score').boundingBox(),
-    ]);
-    assert.ok(difference && score && difference.y < score.y, 'show the win-probability change before the percentile');
-    await page.locator('.result-return').click();
-    assert.equal(new URL(page.url()).hash, '#workspace');
+    assert.match(await recommendation.locator('dt').first().innerText(), /陳鏞基 相對現任/);
+    const [deltaEdge, thresholdEdge] = await recommendation.locator('dd').evaluateAll(
+      terms => terms.map(term => term.getBoundingClientRect().right));
+    assert.equal(deltaEdge,thresholdEdge);
+    assert.match(await page.locator('#resultAnnounce').textContent(), /續用 林佳緯.*陳鏞基 相對現任 \+0\.92 百分點/);
+    const comparison = page.locator('.decision-fast-read');
+    assert.equal(await comparison.locator('.quick-delta-track').count(),2);
+    assert.equal(await comparison.locator('.quick-delta-track').first().getAttribute('aria-hidden'),'true');
+    assert.match(await comparison.innerText(),/現任[\s\S]*林佳緯[\s\S]*陳鏞基[\s\S]*\+0\.92/);
+    if (!desktop) {
+      const resultHeading = page.getByRole('heading', {name:'評估結果',exact:true});
+      await page.waitForFunction(() => {
+        const top = document.querySelector('.site-header').getBoundingClientRect().bottom;
+        const heading = document.querySelector('#resultHeading').getBoundingClientRect();
+        const summary = document.querySelector('#resultBody .reco').getBoundingClientRect();
+        return heading.top >= top && summary.bottom <= innerHeight;
+      });
+      assert.ok(await resultHeading.isVisible());
+      const candidate = page.locator('.evaluation-table tbody tr:visible').filter({hasText:'陳鏞基'}).first();
+      const [difference, score] = await Promise.all([
+        candidate.locator('.evaluation-value').boundingBox(),
+        candidate.locator('.evaluation-score').boundingBox(),
+      ]);
+      assert.ok(difference && score && difference.y < score.y, 'show the win-probability change before the percentile');
+      await page.locator('.result-return').click();
+      assert.equal(new URL(page.url()).hash, '#workspace');
+    }
     await assertFits(page);
   } finally {
     await page.close();
@@ -389,7 +403,7 @@ async function main() {
     context.on('page',opened=>opened.on('pageerror',e=>errors.push(e.message)));
     page.on('pageerror',e=>errors.push(e.message));
     await navigationWhileLoading(context);
-    if (width < 500) await mobileDemo(context);
+    if (width < 500 || width >= 1001) await demoPreview(context);
     await evaluation(page);
     await lineup(context);
     await substitutionPersistence(browser);
