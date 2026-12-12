@@ -6,6 +6,10 @@
   "date": "2026-03-29",
   "status": "conditional_only",
   "source": "2023–2024 ldkrsi fielding history; cutoff-safe catcher pitch history",
+  "source_hashes": {
+    "ldkrsi:2024": "90082a8296f44f88998778b18fcd3b684b23472494e09eadbff0e4b690860e62",
+    "ldkrsi:2023": "a045636f01cd523d2dfd8a2064f744d2a9232dbef89808cd21341def4cd187fd"
+  },
   "replay_index_sha256": "3b57fefb92a29b26ee09cad9535cc899a568923d0d5c9d6166a875adfcc332f6",
   "counts": {
     "unknown_pas": 186,
