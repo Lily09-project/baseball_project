@@ -62,6 +62,11 @@ async function demoPreview(context) {
     assert.equal(await page.locator('#resultBody .scoreboard').isVisible(), true);
     const recommendation = page.locator('#resultBody .reco');
     assert.match(await recommendation.innerText(), /續用 林佳緯.*\s[\s\S]*\+0\.92 百分點[\s\S]*1\.00 百分點/);
+    assert.match(await recommendation.locator('dt').first().innerText(), /陳鏞基 相對現任/);
+    const [deltaEdge, thresholdEdge] = await recommendation.locator('dd').evaluateAll(
+      terms => terms.map(term => term.getBoundingClientRect().right));
+    assert.equal(deltaEdge,thresholdEdge);
+    assert.match(await page.locator('#resultAnnounce').textContent(), /續用 林佳緯.*陳鏞基 相對現任 \+0\.92 百分點/);
     const comparison = page.locator('.decision-fast-read');
     assert.equal(await comparison.locator('.quick-delta-track').count(),2);
     assert.equal(await comparison.locator('.quick-delta-track').first().getAttribute('aria-hidden'),'true');

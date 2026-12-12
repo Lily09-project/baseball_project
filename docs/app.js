@@ -1106,7 +1106,11 @@ function mobileRowDetails(x, pen) {
 function announceResult(box) {
   const live = $('#resultAnnounce');
   const headline = (box.querySelector('.reco')?.innerText || '').split(String.fromCharCode(10)).map(t => t.trim()).find(Boolean) || '';
-  if (live) live.textContent = headline ? `評估完成：${headline}` : '評估完成，結果已更新。';
+  const label = box.querySelector('.reco-comparison dt')?.textContent;
+  const delta = box.querySelector('.reco-comparison dd')?.textContent;
+  if (live) live.textContent = headline
+    ? `評估完成：${headline}${label&&delta?`。${label} ${delta}`:''}`
+    : '評估完成，結果已更新。';
 }
 function setHTMLIfChanged(el, html) { if (el.innerHTML !== html) el.innerHTML = html; }
 function renderBench(reset) {
@@ -1682,17 +1686,30 @@ function recommendation(cands) {
   if(!Number.isFinite(diff))return {kind:'neutral',title:'候選差距尚無估計',text:'可查看球員資料與接守條件。'};
   if (Math.abs(diff) < 0.005) return {kind:'neutral', title:`續用 ${cur["球員"]} 打擊`,
     text:`與 ${cur["球員"]} 的差距${diff===0?'為 0':'不到 0.01'} 百分點，維持原人選。`};
+  const comparison={name:best["球員"],delta:diff};
   // 與模型回測相同門檻：好不到 1 百分點不建議換人
   if (diff > 0 && diff < SUGGEST_GAP) return {kind:'neutral', title:`續用 ${cur["球員"]} 打擊`,
-    text:`最佳候選 ${best["球員"]} 相對現任 ${deltaLabel(diff)}，低於 ${SUGGEST_GAP.toFixed(2)} 百分點的換人門檻。`};
+    comparison,text:'未達換人門檻。'};
   if (diff <= 0) { const why = reasonText(batterReasons(cur, S.last)); return { kind: "neutral", title: `續用 ${cur["球員"]} 打擊`, text: `${why ? `${cur["球員"]}：${why}。` : ''}板凳沒有估計更好的人選。` }; }
   const def = best["守備"] === "warn" ? `　${best["守備說明"]}` : "";
   const disagree = best["機器學習"] != null && cur["機器學習"] != null &&
     (best["階層式"] - cur["階層式"]) * (best["機器學習"] - cur["機器學習"]) <= 0;
   const low = best["樣本球數"] < 500 || cur["樣本球數"] < 500 || !!best['資料警示'] || !!cur['資料警示'];
   return {kind:best["守備"] === "warn" ? "warn" : "neutral", best:best["球員"],
-    title:`${best["球員"]} 代打　${sign(diff)} 百分點`,
+    title:`${best["球員"]} 代打`,comparison,
     text:`相對 ${cur["球員"]} 續打。${disagree ? "模型排序不同。" : low ? "樣本有限。" : ""}${def}`};
+}
+
+function recommendationCard({kind='go',title,text,comparison}) {
+  return `<div class="reco ${kind}">
+    <h3>${N(title)}</h3>
+    ${comparison?`<dl class="reco-comparison">
+      <dt>${N(comparison.name)} 相對現任</dt>
+      <dd class="${cls(comparison.delta,0)}">${deltaMarkup(comparison.delta)}</dd>
+      <dt>換人門檻</dt><dd>${SUGGEST_GAP.toFixed(2)} <span class="delta-unit">百分點</span></dd>
+    </dl>`:''}
+    ${text?`<p>${N(text)}</p>`:''}
+  </div>`;
 }
 
 function assessmentNotes(R) {
@@ -1808,27 +1825,33 @@ function renderResult(preserveTabs = false) {
   if (activeTab === 'ph') {
     const rec = recommendation(R.candidates);
     S.bestName = rec.best;
-    html += `<div class="reco ${rec.kind === "go" ? "" : rec.kind}" style="border-top:1px solid var(--line)">
-      <div class="ic">${rec.kind === "go" ? "↑" : rec.kind === "warn" ? "!" : "="}</div>
-      <div><h3>${N(rec.title)}</h3><p>${N(rec.text)}</p></div></div>`;
+    html += recommendationCard(rec);
   } else {
     const rows = R.bullpen.rows, bullpen = rows.filter(r => r["角色"] === "牛棚");
     const best = bullpen.find(r => Number.isFinite(r["守方勝率增減"]));
     const curP = rows.find((r) => r["角色"] === "場上");
-    const fat = curP && curP["疲勞調整"] > 0.0005 ? `已計入 ${N(s.pitcher)} ${curP["用球數"]} 球的疲勞（${R.bullpen.next.length} 打席 +${curP["疲勞調整"].toFixed(3)} 分）。` : "";
+    const fat = curP && curP["疲勞調整"] > 0.0005 ? `已計入 ${s.pitcher} ${curP["用球數"]} 球的疲勞（${R.bullpen.next.length} 打席 +${curP["疲勞調整"].toFixed(3)} 分）。` : "";
     S.bestName = null;
     const earlyNote = s.starter && s.inning <= 5 && (s.pitch_count ?? 0) < 75 ? `只比較接下來 ${R.bullpen.next.length} 棒，未計先發吃局數的價值。` : "";
-    if (best && Math.abs(best["守方勝率增減"]) < 0.005) {
-      html += `<div class="reco neutral" style="border-top:1px solid var(--line)"><div class="ic">=</div><div><h3>續用 ${N(s.pitcher)} 投球</h3><p>與場上投手的差距${best["守方勝率增減"]===0?'為 0':'不到 0.01'} 百分點，維持原投手。${fat}</p></div></div>`;
-    } else if (best && best["守方勝率增減"] > 0 && best["守方勝率增減"] < SUGGEST_GAP) {
-      html += `<div class="reco neutral" style="border-top:1px solid var(--line)"><div class="ic">=</div><div><h3>續用 ${N(s.pitcher)} 投球</h3><p>最佳候選 ${N(best["投手"])} 相對現任 ${deltaLabel(best["守方勝率增減"])}，低於 ${SUGGEST_GAP.toFixed(2)} 百分點的換人門檻。${earlyNote}${fat}</p></div></div>`;
-    } else if (best && best["守方勝率增減"] > 0) {
-      html += `<div class="reco" style="border-top:1px solid var(--line)"><div class="ic">↻</div><div><h3>換上 ${N(best["投手"])}　${sign(best["守方勝率增減"])} 百分點</h3>
-        <p>相對 ${N(s.pitcher)} 續投，估計接下來 ${R.bullpen.next.length} 棒。${reasonText(pitcherReasons(best, R)) ? `${esc(reasonText(pitcherReasons(best, R)))}。` : ''}${earlyNote}${fat}${best["疲勞"] !== "-" ? `　警示 ${N(best["投手"])}：${esc(best["疲勞"])}` : ""}</p></div></div>`;
+    const delta=best?.["守方勝率增減"];
+    if (best && Math.abs(delta) < 0.005) {
+      html += recommendationCard({kind:'neutral',title:`續用 ${s.pitcher} 投球`,
+        text:`與場上投手的差距${delta===0?'為 0':'不到 0.01'} 百分點，維持原投手。${fat}`});
+    } else if (delta > 0) {
+      const comparison={name:best["投手"],delta};
+      if (delta < SUGGEST_GAP) {
+        html += recommendationCard({kind:'neutral',title:`續用 ${s.pitcher} 投球`,
+          comparison,text:`未達換人門檻。${earlyNote}${fat}`});
+      } else {
+        const why=reasonText(pitcherReasons(best,R));
+        const warning=best["疲勞"] !== "-" ? `警示 ${best["投手"]}：${best["疲勞"]}` : '';
+        html += recommendationCard({title:`換上 ${best["投手"]}`,comparison,
+          text:`相對 ${s.pitcher} 續投，估計接下來 ${R.bullpen.next.length} 棒。${why?`${why}。`:''}${earlyNote}${fat}${warning}`});
+      }
     } else {
       const title=best?`續用 ${N(s.pitcher)} 投球`:bullpen.length?'候選差距尚無估計':'沒有可比較的牛棚投手';
       const note=best?'牛棚沒有估計更好的人選。':bullpen.length?'可查看投手樣本與配球。':view==='replay'?'當時的賽前紀錄未提供可比較人選。':'請勾選可用的牛棚投手。';
-      html += `<div class="reco neutral" style="border-top:1px solid var(--line)"><div class="ic">=</div><div><h3>${title}</h3><p>${note}${fat}</p></div></div>`;
+      html += recommendationCard({kind:'neutral',title,text:note+fat});
     }
   }
   html+=decisionQuickCompare(R,activeTab);

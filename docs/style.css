@@ -164,11 +164,9 @@ input[type=number] { text-align: center; }
 .lev .avg { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .5; }
 .lev .big { font-size: 15px; font-weight: 700; }
 
-.reco { display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; border-left: 4px solid var(--accent); }
+.reco { padding:16px 20px; border-block-start:1px solid var(--line); border-inline-start:4px solid var(--accent); background:var(--section-tint); }
 .reco.neutral { border-left-color: var(--muted); }
 .reco.warn { border-left-color: var(--warn); }
-.reco .ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; font-weight: 800; }
-.reco.neutral .ic { background: var(--chip); color: var(--muted); }
 .reco h3 { margin: 0; font-size: 16px; }
 .reco p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 
@@ -327,7 +325,6 @@ select, input[type=number], input[type=search] { min-height:44px; font-size:16px
 .scoreboard .lev .avg { background:#fff; }
 .reco { padding:20px 24px; }
 .reco h3 { font-size:19px; }
-.reco .ic { border-radius:4px; }
 .score { border-radius:4px; }
 .score small { font-size:11px; }
 .score { width:60px; height:60px; margin-inline:auto; text-align:center; }
@@ -1180,7 +1177,6 @@ body { background: var(--page-bg); }
 .bt-groups button strong { display:inline; font-size:13px; }
 @media (max-width:600px) { .bt-groups button { flex:0 1 auto; } .replay-filters { display:flex; } .replay-filters .toggle:last-child { grid-column:auto; } }
 /* 去裝飾：結論只靠左側色線區分，不加圖示；資料範圍一行帶過 */
-.reco .ic { display:none; }
 .matchday-intro { padding-top:16px; padding-bottom:0; }
 .data-scope { margin:0; color:var(--muted); font-size:13px; }
 #audienceStatus:empty { display:none; }
@@ -1651,6 +1647,15 @@ table.t.evaluation-table tr.cur td:first-child { box-shadow: inset 3px 0 var(--a
 /* 推薦卡：標題加大、行距舒展 */
 .reco h3 { letter-spacing: .01em; line-height: 1.4; }
 .reco p { line-height: 1.7; }
+.reco-comparison {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:2px 10px;
+  max-width:32rem; margin:7px 0 4px; padding:6px 10px; background:var(--panel);
+  border:1px solid var(--section-line); border-radius:var(--radius-control); font-size:var(--font-meta);
+}
+.reco-comparison dt { color:var(--muted); overflow-wrap:anywhere; }
+.reco-comparison dd { margin:0; text-align:end; font-weight:700; font-variant-numeric:tabular-nums; }
+.reco-comparison dd:first-of-type { font-size:clamp(16px,2vw,22px); line-height:1.2; }
+.reco-comparison .delta-unit { color:var(--muted); font-size:var(--font-meta); font-weight:500; }
 
 /* 細節質感 */
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -1766,7 +1771,7 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
 .data-scope, .quick-gap, .candidate-chart-name, .sb-pitcher .mut, details > summary, .pinch-hit-preview p,
 .compare-limit, .card-b > p.mut, .compare-chips button, a.player-official, .btn-demo { font-size: 14px; }
 .card-h > :is(h2, h3), .decision-fast-read > h2 { font-size: 16px; }
-.reco h3 { font-size: 20px; }
+.reco h3 { font-size:clamp(20px,2.2vw,28px); }
 .vnum, .compare-delta { font-size: 16px; }
 #demoStatus { font-size: 12px; }
 .vnum, .compare-delta, .quick-candidate b.num, .score > div, .arsenal-pitch strong, .stepper .val, .candidate-chart-row > .num, .pc-row-title b {
@@ -1809,6 +1814,12 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
   .result-heading .result-return { gap:6px; margin:0; border:0; }
 }
 @media (max-width:600px) {
+  .review-heading { gap:8px; margin-bottom:10px; flex-wrap:nowrap; }
+  .review-heading h2 { font-size:18px; text-wrap:balance; }
+  .review-heading > div:last-child { flex:0 1 42%; width:auto; min-width:0; }
+  .review-heading select { min-width:0; }
+  .review-match > .replay-match-heading { gap:8px; padding:10px 12px; }
+  .review-match > .card-b { padding:10px 12px; }
   #result { scroll-margin-top:0; }
   #candidateCompare, #evaluationSection, #matchupDetails { scroll-margin-top:12px; }
   .scoreboard { gap:9px; padding:12px; }
