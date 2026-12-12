@@ -1,5 +1,6 @@
-import os
 """Independent real-data parity and replay invariants; run after exporting v2 snapshots."""
+import argparse
+import os
 import json
 import math
 import subprocess
@@ -14,6 +15,14 @@ from engine import custom_situation
 from load import load
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--custom-only', action='store_true', help='Verify the current static model and matching Python batch')
+    args = parser.parse_args()
+    static_path = Path(os.environ.get('BASEBALL_STATIC_OUT', ROOT/'docs/data'))
+    static_model = json.loads((static_path/'model.json').read_text(encoding='utf8'))
+    batch = batch_metadata()
+    if static_model.get('batch_id') != batch['batch_id'] or static_model.get('cutoff') != server.FULL:
+        raise ValueError('Static export and Python weights must belong to the same batch and cutoff')
     out=Path(os.environ.get('BASEBALL_REPORT_OUT',ROOT/'output/closeout'))/'decisions';out.mkdir(parents=True,exist_ok=True)
     roster=server.rosters();teams=sorted(roster)
     cases=[]
@@ -30,7 +39,7 @@ def main():
     static=json.loads((out/'static.json').read_text(encoding='utf8'))
     m=server.model_for(server.FULL);ml=mlmodel.get(server.FULL);max_error=0.0
     for body,result in zip(cases,static):
-        sit=custom_situation(**body,date=server.FULL)
+        sit=custom_situation(**server.validate_evaluation(body),date=server.FULL)
         local=server.build_result(sit,m,ml)
         for key,identity in [('candidates','球員'),('bullpen','投手')]:
             a=local[key] if key=='candidates' else local[key]['rows'];b=result[key] if key=='candidates' else result[key]['rows']
@@ -43,6 +52,11 @@ def main():
                 if '對決明細' in x:
                     assert abs(sum(d['runs']+d['fatigue'] for d in x['對決明細'])-x['預估失分'])<1e-9
         assert local['schema_version']==result['schema_version']==2
+    if args.custom_only:
+        report = dict(custom_scenarios=len(cases), max_numeric_error=max_error, **batch)
+        (out/'custom-parity.json').write_text(json.dumps(report, indent=2), encoding='utf8')
+        print(json.dumps(report, indent=2))
+        return
     pa=load()[0];expected=set(pa.loc[(pa.season==2025)&pa.is_ph,'pa_id'])
     seen=set();games=0
     for file in (Path(os.environ.get('BASEBALL_STATIC_OUT',ROOT/'docs/data'))/'replay').glob('*.json'):
