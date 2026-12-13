@@ -2113,20 +2113,24 @@ function decisionQuickCompare(R, kind) {
     const largest=comparisons[0];
     return largest?`三棒中差距最大：${N(largest.name)}（預估失分較現任${largest.gap>=0?'少':'多'} ${Math.abs(largest.gap).toFixed(3)} 分）`:'';
   };
+  const scale=Math.max(SUGGEST_GAP,...candidates.map(row=>Math.abs(row[value])));
   const cards=[current,...candidates].map((row,i)=>{
     const note=i?details(row):'';
     const workload=pitching&&Number.isFinite(row['疲勞調整'])
-      ?`<span>疲勞調整 ${sign(row['疲勞調整'],3)} 分</span>`:'';
+      ?`<span class="quick-workload">疲勞調整 ${sign(row['疲勞調整'],3)} 分</span>`:'';
     const actions=i&&pitching&&R.view!=='replay'?`<div class="quick-plan-actions">
       <button type="button" class="link" data-plan-pitcher="${esc(row[name])}" data-plan-slot="A">帶入方案 A</button>
       <button type="button" class="link" data-plan-pitcher="${esc(row[name])}" data-plan-slot="B">帶入方案 B</button></div>`:'';
-    return `<div class="quick-candidate${i?(i===1&&row[value]>0?' is-lead':''):' is-current'}"><span>${i?`候選 ${i}`:'現任'}</span><strong>${N(row[name])}</strong>
-      <div>${i?`<b class="num ${cls(row[value],0)}">${sign(row[value])}</b> 百分點`:'續用基準'}</div>
+    const delta=i?row[value]:0;
+    const width=(Math.abs(delta)/scale*50).toFixed(4);
+    const bar=i?`<div class="quick-delta-track" aria-hidden="true">${delta?`<i class="${delta>0?'pos':'neg'}" style="--quick-bar:${width}%"></i>`:''}</div>`:'';
+    return `<div class="quick-candidate${i?(i===1&&delta>0?' is-lead':''):' is-current'}"><span class="quick-role">${i?`候選 ${i}`:'現任'}</span><strong>${N(row[name])}</strong>
+      <div class="quick-delta">${i?`<b class="num ${cls(delta,0)}">${deltaText(delta)}</b> 百分點`:'續用基準'}</div>${bar}
       ${note?`<small>${note}</small>`:''}${workload}${i?candidateEvidenceDetails(row,current,pitching):''}${actions}</div>`;
   });
   const gap=candidates.length===2?candidates[0][value]-candidates[1][value]:null;
   const difference=gap===null?'':`<p class="quick-gap">前兩位候選相差 ${gap>0&&gap<0.01?'不到 0.01':gap.toFixed(2)} 百分點</p>`;
-  return `<section class="decision-fast-read" aria-label="與現任比較"><h2 data-icon="scale">與現任比較</h2>${difference}<div class="quick-candidates">${cards.join('')}</div></section>`;
+  return `<section class="decision-fast-read" aria-label="與現任比較"><h2 data-icon="scale">與現任比較</h2>${difference}<div class="quick-candidates" data-candidate-count="${candidates.length}">${cards.join('')}</div></section>`;
 }
 
 function fatigueSensitivityPanel(R) {
@@ -2325,8 +2329,7 @@ function renderResult(preserveTabs = false) {
   html += `<div class="card evaluation-card" id="evaluationSection" tabindex="-1">`;
   if (showTabs) html += `<div class="tabs"><button data-t="ph" class="${tab === "ph" ? "on" : ""}">代打評估（進攻方）</button><button data-t="pen" class="${tab === "pen" ? "on" : ""}">換投評估（防守方）</button></div>`;
   else html += `<div class="card-h"><h2 data-icon="chart">${view === "defense" ? "換投評估" : "代打評估"}</h2></div>`;
-  html += resultScope(R,activeTab);
-  html += `<nav class="evaluation-nav" aria-label="評估結果導航"><a class="link" href="#candidateCompare">${uiIcon("compare")}比較球員 <span id="compareSelectionCount">${comparisonNames(R,activeTab).size}／${COMPARISON_LIMIT}</span><span aria-hidden="true">↓</span></a></nav><div class="tbl-wrap" tabindex="0" role="region" aria-label="球員評估表，可左右捲動">${activeTab === "pen" ? penTable(R) : phTable(R)}</div></div>`;
+  html += `<div class="evaluation-toolbar">${resultScope(R,activeTab)}<nav class="evaluation-nav" aria-label="評估結果導航"><a class="link" href="#candidateCompare">${uiIcon("compare")}比較球員 <span id="compareSelectionCount">${comparisonNames(R,activeTab).size}／${COMPARISON_LIMIT}</span><span aria-hidden="true">↓</span></a></nav></div><div class="tbl-wrap" tabindex="0" role="region" aria-label="球員評估表，可左右捲動">${activeTab === "pen" ? penTable(R) : phTable(R)}</div></div>`;
   html += `<div id="candidateCompare" tabindex="-1">${comparisonPanel(R,null,activeTab)}</div><div id="fieldingPlans" aria-live="polite"></div><section id="matchupDetails" aria-label="配球與對決明細" tabindex="-1"><div class="matchup-navigation"><a class="comparison-back" id="matchupReturn" href="#evaluationSection">返回球員列表 ↑</a></div><div id="pitchArsenal">${mixCard(R)}</div>`;
   html += `<div class="detail-grid"><div id="pitchChange"></div><div id="detail"></div></div></section>`;
   html += `<div id="detailStatus" class="sr-only" role="status"></div><div class="foot">${assessmentNotes(R)}<details class="rules-note"><summary>換人規則提醒</summary><ul><li>排除未登錄或已退場的球員。</li><li>代打承接原棒次。更換 DH 時須確認資格。</li><li>換投前確認當季的最低投球義務與例外。</li><li>延長局最多 12 局，二壘跑者可依實際局面修改。</li></ul><a href="https://www.cpbl.com.tw/" target="_blank" rel="noopener noreferrer">中職官網頁尾「棒球規則」</a></details></div>`;
