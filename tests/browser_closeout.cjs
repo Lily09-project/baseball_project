@@ -39,11 +39,18 @@ async function demoPreview(context) {
   const page = await context.newPage();
   try {
     await page.setViewportSize({width, height:640});
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.addInitScript(() => localStorage.setItem('matchup-theme','dark'));
     await page.goto(base);
+    assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches),true);
+    const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    assert.match(scheme,/^(?:only light|light only)$/);
+    assert.equal(await page.locator('[data-theme-toggle], [data-set-theme]').count(),0);
     const desktop = width >= 1001;
     const demo = page.locator(desktop?'#demoPreviewBtn:enabled':'#demoBtn:enabled');
     await demo.waitFor();
     assert.equal(await page.locator(desktop?'#demoBtn':'#demoPreviewBtn').isVisible(),false);
+    assert.equal(await page.locator('#result').isVisible(),desktop);
     if(desktop) {
       const preview=page.locator('.evaluation-demo-preview');
       assert.match(await preview.innerText(),/8 局上[\s\S]*統一 1：2 富邦[\s\S]*二壘有人/);
@@ -81,6 +88,12 @@ async function demoPreview(context) {
       await page.locator('.result-return').click();
       assert.equal(new URL(page.url()).hash, '#workspace');
     }
+    const notes = page.locator('.assessment-notes');
+    assert.equal(await notes.locator('ul').isVisible(),false);
+    await notes.locator('summary').press('Enter');
+    assert.match(await notes.locator('ul').innerText(),/資料範圍/);
+    await notes.locator('summary').press('Enter');
+    assert.equal(await notes.locator('ul').isVisible(),false);
     await assertFits(page);
   } finally {
     await page.close();
