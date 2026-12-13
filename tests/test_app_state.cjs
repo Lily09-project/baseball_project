@@ -1135,6 +1135,21 @@ test('single-day navigation contains only overview and replay, with no validatio
  assert.doesNotMatch(code,/BacktestView\.validation|#modelValidation|#validationTitle/);
 });
 
+test('threshold meter scales the candidate gap against the switch threshold and stays decorative',()=>{
+ const f=fixture();
+ assert.equal(f.eval('thresholdMeter(-0.3)'),'');
+ assert.equal(f.eval('thresholdMeter(NaN)'),'');
+ const under=f.eval('thresholdMeter(0.92)');
+ assert.match(under,/aria-hidden="true"/);
+ assert.match(under,/reco-meter-fill" style="width:83\.6%"/);
+ assert.match(under,/reco-meter-gate" style="left:90\.9%"/);
+ assert.doesNotMatch(under,/is-over/);
+ const over=f.eval('thresholdMeter(2)');
+ assert.match(over,/reco-meter is-over/);
+ assert.match(over,/width:90\.9%/);
+ assert.match(over,/left:45\.5%/);
+});
+
 test('concise recommendation keeps sample and model-disagreement states without asserting certainty',()=>{
  const f=fixture();
  f.context.cands=[{角色:'現任',球員:'Current',預估勝率:0,階層式:0,機器學習:0,樣本球數:1000},
