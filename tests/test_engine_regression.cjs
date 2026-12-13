@@ -66,6 +66,26 @@ test('starter accepts only boolean or omitted/null and preserves explicit reliev
  for(const starter of [null,undefined])assert.equal(typeof e.evaluate({...body,starter}).situation.starter,'boolean');
  const reliever=e.evaluate({...body,starter:false});assert.equal(reliever.bullpen.rows[0].疲勞調整,0);
 });
+test('fatigue sensitivity holds the pool and leverage fixed and can change the recommended pitcher',async()=>{
+ const e=await engine(path.join(root,'docs/engine.js'),path.join(root,'docs/data/model.json'));
+ const rows=[
+   {角色:'場上',投手:'Current',預估失分:.5,疲勞調整:.2,守方勝率增減:0},
+   {角色:'牛棚',投手:'First',預估失分:.35,疲勞調整:0,守方勝率增減:1.5},
+   {角色:'牛棚',投手:'Second',預估失分:.45,疲勞調整:.3,守方勝率增減:.5},
+ ];
+ const report=e.bullpenFatigueSensitivity(rows,10,1);
+ assert.equal(report.current,'Current');
+ assert.equal(report.withFatigue.replacement,'First');
+ assert.equal(report.withoutFatigue.replacement,'Second');
+ assert.ok(Math.abs(report.withoutFatigue.delta-1.5)<1e-12);
+ assert.equal(report.changesRecommendation,true);
+ assert.equal(e.bullpenFatigueSensitivity(rows.slice(0,2),10,1).withoutFatigue.replacement,null);
+ assert.equal(e.bullpenFatigueSensitivity(rows,0,1).withoutFatigue.delta,0);
+ assert.equal(e.bullpenFatigueSensitivity(rows,10,1.5).withFatigue.replacement,'First');
+ assert.equal(e.bullpenFatigueSensitivity(rows.map(row=>({...row,疲勞調整:0})),10,1),null);
+ assert.equal(e.bullpenFatigueSensitivity([{...rows[0],疲勞調整:null},...rows.slice(1)],10,1),null);
+ assert.equal(e.bullpenFatigueSensitivity(rows.slice(0,1),10,1),null);
+});
 test('situations outside the valid range are rejected, never silently scored with league averages',async()=>{
  const e=await engine(path.join(root,'docs/engine.js'),path.join(root,'docs/data/model.json'));
  const teams=e.model().teams,bat=teams[0],fld=teams[1],mine=e.model().rosters[bat],opp=e.model().rosters[fld];
@@ -78,4 +98,27 @@ test('situations outside the valid range are rejected, never silently scored wit
  assert.throws(()=>e.detail('constructor',opp.pitchers[0].name),/無法辨識/);
  assert.throws(()=>e.detail(mine.hitters[0].name,'nobody'),/無法辨識/);
  assert.ok(e.detail(mine.hitters[0].name,opp.pitchers[0].name).cells.length>0);
+});
+
+test('bench preview matches the published fielding decision for every team',async()=>{
+ const e=await engine(path.join(root,'docs/engine.js'),path.join(root,'docs/data/model.json'));
+ const fixtures=JSON.parse(fs.readFileSync(path.join(root,'tests/fixtures/qa_scenarios.json'),'utf8'));
+ const seen=new Set();
+ for(const body of fixtures.filter(row=>row.inning===7)){
+   const roster=e.model().rosters[body.bat_team].hitters;
+   for(const bench of [body.bench,roster.filter(row=>row.name!==body.due).map(row=>row.name)]){
+     const players=bench.map(id=>roster.find(row=>row.name===id));
+     for(const due_pos of ['DH','C','SS']){
+       const rows=e.evaluate({...body,bench,due_pos}).candidates;
+       const preview=e.previewBenchFielding(due_pos,players,id=>e.model().players[id]);
+       for(const item of preview){
+         const official=rows.find(row=>row.球員===item.name);
+         assert.equal(item.status,official.守備);
+         assert.equal(item.reason,official.守備說明);
+         seen.add(item.status);
+       }
+     }
+   }
+ }
+ assert.deepEqual([...seen].sort(),['ok','unknown','warn']);
 });

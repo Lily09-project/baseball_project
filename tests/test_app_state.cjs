@@ -186,6 +186,62 @@ test('comparison keeps both candidates initially and explains model disagreement
   assert.equal((selected.match(/<article/g)||[]).length,1);assert.match(selected,/<h3>Two/);
 });
 
+test('candidate eligibility separates the current player, retired, unavailable, active and unselected',()=>{
+  const f=fixture();
+  f.context.players=['current','retired','unavailable','active','picked','bench'].map(name=>({name}));
+  f.context.restrictions={lineup:{pitcher:'pitcher',slots:[{name:'active'}]},recorded:{retired:['retired'],unavailable:['retired','unavailable']}};
+  const actual=JSON.parse(f.eval("JSON.stringify(candidateEligibility(players,['retired','picked'],'current',restrictions,null))"));
+  assert.deepEqual(actual,{ready:[{name:'picked',status:'ok',reason:''}],pending:[],unselected:1,excluded:[
+    {name:'current',reason:'現任比較基準'},{name:'retired',reason:'已退場'},
+    {name:'unavailable',reason:'本場標為不可用'},{name:'active',reason:'已在場'}
+  ]});
+});
+
+test('model evidence distinguishes opposing directions, missing values and a tied component',()=>{
+  const f=fixture();
+  f.context.current={階層式:0,機器學習:0,樣本球數:700};
+  f.context.candidate={階層式:-.1,機器學習:.1,樣本球數:70,資料警示:'手別未記錄，採雙側平均估計'};
+  const pen=JSON.parse(f.eval('JSON.stringify(candidateEvidence(candidate,current,true))'));
+  assert.equal(pen.hierarchical,1);
+  assert.equal(pen.machine,-1);
+  assert.deepEqual(pen.labels,['模型分歧','資料有限']);
+  assert.match(f.eval('candidateEvidenceDetails(candidate,current,true)'),/階層式：候選較有利.*逐球模型：續用較有利/);
+  f.context.candidate.機器學習=0;
+  assert.equal(f.eval('candidateEvidence(candidate,current,false).disagreement'),false);
+  f.context.candidate.機器學習=null;
+  f.context.candidate.樣本球數=null;
+  const missing=f.eval('candidateEvidenceDetails(candidate,current,false)');
+  assert.match(missing,/逐球模型：未提供/);
+  assert.match(missing,/樣本球數：候選 —／現任 700/);
+  assert.doesNotMatch(missing,/模型分歧/);
+});
+
+test('bullpen scenario keys ignore pitch count and candidate order but preserve the decision context',()=>{
+  const f=fixture();
+  f.context.input={pitch_count:90,pen:['B','A'],starter:true,next_batters:['X','Y','Z'],fld_team:'Home',bat_team:'Away'};
+  const key=f.eval('bullpenContextKey(input)');
+  assert.equal(f.eval("bullpenContextKey({...input,pitch_count:110,pen:['A','B']})"),key);
+  for(const change of ["{starter:false}","{pen:['A']}","{next_batters:['Y','X','Z']}","{fld_team:'Other'}"]){
+    assert.notEqual(f.eval(`bullpenContextKey({...input,...${change}})`),key);
+  }
+});
+
+test('bullpen scenario snapshot uses the official threshold and escapes player names',()=>{
+  const f=fixture();
+  f.context.result={situation:{pitcher:'Current'},bullpen:{rows:[
+    {角色:'場上',投手:'Current'},{角色:'牛棚',投手:'<Candidate>',守方勝率增減:.8}
+  ]}};
+  f.eval("bullpenScenarioBase=bullpenScenarioSnapshot(result,{key:'same',pitchCount:90});result.bullpen.rows[1].守方勝率增減=1");
+  const html=f.eval("bullpenScenarioMarkup(bullpenScenarioBase,bullpenScenarioSnapshot(result,{key:'same',pitchCount:110}))");
+  assert.match(html,/換人建議有變化/);
+  assert.match(html,/勝率差變化 \+0\.20 百分點/);
+  assert.match(html,/續用 Current/);
+  assert.match(html,/換上 &lt;Candidate&gt;/);
+  assert.match(html,/保留結果.*90 球/);
+  assert.match(html,/本次結果.*110 球/);
+  assert.doesNotMatch(f.eval("bullpenScenarioMarkup(bullpenScenarioBase,bullpenScenarioSnapshot(result,{key:'different',pitchCount:110}))"),/bullpen-scenario-option/);
+});
+
 test('candidate chart preserves direction and a common scale when selection changes',()=>{
   const f=fixture(),base={角色:'現任',球員:'Current',階層式:0,機器學習:0,樣本球數:1000,本身能力:0,球路適性:0,左右優勢:0};
   f.context.result={candidates:[base,{...base,角色:'代打',球員:'Positive',相對現任:.2},
@@ -201,7 +257,7 @@ test('tiny positive differences never become a strong recommendation from SE',()
   const f=fixture();f.context.cands=[{角色:'現任',球員:'Current',預估勝率:0,誤差:0,階層式:0,機器學習:0,樣本球數:1000},
     {角色:'代打',球員:'One',守備:'ok',預估勝率:.00001,誤差:0,階層式:.00001,機器學習:.00001,樣本球數:1000}];
   const rec=f.eval('recommendation(cands)');
-  assert.equal(rec.kind,'neutral');assert.match(rec.text,/不到 0\.01.*維持原人選/);
+  assert.equal(rec.kind,'neutral');assert.match(rec.text,/不到 0\.01 百分點/);
   assert.match(rec.title,/續用.*打擊/);
 });
 test('empty bench differs from candidates whose fielding is unconfirmed',()=>{
@@ -424,6 +480,8 @@ test('compact fielding message retains replacement person, position and extra be
 test('short assessment notes keep distinct cutoffs, missing metadata and historical roster uncertainty',()=>{
  const f=fixture();f.context.result={view:'replay',method:'集成',model_cutoff:'2025-07-01',ml_cutoff:'2025-06-01'};
  const html=f.eval('assessmentNotes(result)');
+ assert.match(html,/^<details\b[^>]*><summary>資料與評估依據<\/summary>/);
+ assert.match(html,/僅用於相對排名/);
  assert.match(html,/2025-07-01/);assert.match(html,/2025-06-01/);assert.match(html,/不含截止日/);
  assert.match(html,/歷史名單與守位可能為推估/);assert.match(html,/階層式模型的估計誤差/);
  assert.match(html,/得分期望的變化，可以為負/);
@@ -661,7 +719,9 @@ test('single-day review preserves the current date scope without reviving the se
  f.eval('historyReplayIndex=async()=>dailyIndex;historyJSON=async file=>files[file];timingData=null;');await f.eval('renderReview()');
  const html=f.node('#reviewBody').innerHTML;
  assert.equal((html.match(/<article /g)||[]).length,1);
- assert.match(html,/查看當日打席/);assert.match(html,/6 局起顯示換人提示/);
+ assert.match(html,/查看當日打席/);
+ assert.doesNotMatch(html,/6 局起顯示換人提示/);
+ assert.match(f.node('#historyMethodScope').textContent,/6 局起顯示換人提示，門檻為 1 個百分點/);
  assert.match(html,new RegExp('data-history-game="'+selected[0].game+'"'));
  assert.doesNotMatch(html,/全聯盟回測|提早建議時的中位數|分歧最大的打席/);
 });
@@ -1131,11 +1191,33 @@ test('concise recommendation keeps sample and model-disagreement states without 
  const f=fixture();
  f.context.cands=[{角色:'現任',球員:'Current',預估勝率:0,階層式:0,機器學習:0,樣本球數:1000},
  {角色:'代打',球員:'Next',守備:'ok',預估勝率:2,階層式:2,機器學習:2,樣本球數:10}];
- assert.match(f.eval('recommendation(cands).title'),/^Next 代打　\+2\.00 百分點$/);
+ assert.equal(f.eval('recommendation(cands).title'),'Next 代打');
+ assert.match(f.eval('recommendationCard(recommendation(cands))'),/Next 相對現任.*\+2\.00/);
  assert.match(f.eval('recommendation(cands).text'),/樣本有限/);
  f.context.cands[1].機器學習=-1;
  assert.match(f.eval('recommendation(cands).text'),/模型排序不同/);
  assert.doesNotMatch(f.eval('recommendation(cands).text'),/已驗證|保證|完整且沒問題/);
+});
+
+test('quick comparison uses a shared signed scale and keeps exact zero readable',()=>{
+ const f=fixture();
+ f.context.result={candidates:[
+  {角色:'現任',球員:'Current'},
+  {角色:'代打',球員:'Below',守備:'ok',相對現任:-4},
+  {角色:'代打',球員:'Above',守備:'ok',相對現任:2},
+  {角色:'代打',球員:'Ineligible',守備:'unknown',相對現任:10}
+ ]};
+ const html=f.eval("decisionQuickCompare(result,'ph')");
+ assert.match(html,/class="pos" style="--quick-bar:25\.0000%"/);
+ assert.match(html,/class="neg" style="--quick-bar:50\.0000%"/);
+ assert.ok(html.indexOf('Above')<html.indexOf('Below'));
+ assert.doesNotMatch(html,/Ineligible/);
+ f.context.result.candidates[1].相對現任=0;
+ f.context.result.candidates[2].相對現任=-0.001;
+ const close=f.eval("decisionQuickCompare(result,'ph')");
+ assert.match(close,/>0\.00<\/b> 百分點/);
+ assert.match(close,/減少不到 0\.01/);
+ assert.equal((close.match(/--quick-bar:/g)||[]).length,1);
 });
 
 test('capacity worksheet edits preserve a displayed comparison and a pending evaluation',async()=>{
@@ -1151,7 +1233,8 @@ test('checked bullpen pitchers exclude the incumbent and unavailable players for
  f.node('#myPitcher').value='current';
  f.context.document.querySelectorAll=selector=>selector==='#penList input:checked'
   ?['current','used','starting','reserve'].map(value=>({value})):[];
- f.eval("ownLineup=()=>null;generalExited=()=>new Set(['used'])");
+ f.context.LineupBoard={current:()=>({unavailable:['used']})};
+ f.eval("ownLineup=()=>null");
  assert.equal(f.eval("selectedBullpen().join(',')"),'starting,reserve');
  f.eval("ownLineup=()=>({pitcher:'current',slots:[{name:'starting'}],unavailable:['used']})");
  assert.equal(f.eval("selectedBullpen().join(',')"),'reserve');
