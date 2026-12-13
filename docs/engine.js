@@ -187,16 +187,26 @@ const Engine = (() => {
       return s + (g == null ? h : (1 - w) * h + w * g);
     }, 0) + adj;
   }
-  const poolCache = {};
+  const poolCache = new Map();
+  function cachedPool(key, compute) {
+    if (poolCache.has(key)) {
+      const value = poolCache.get(key);
+      poolCache.delete(key);
+      poolCache.set(key, value);
+      return value;
+    }
+    const value = compute();
+    if (poolCache.size >= 256) poolCache.delete(poolCache.keys().next().value);
+    poolCache.set(key, value);
+    return value;
+  }
   function hitterPool(pitcher, phand, rw = 0) {
-    const k = "H|" + pitcher + "|" + rw;
-    if (!poolCache[k]) poolCache[k] = M.pools.hitters.map((n) => ensembleRel(n, batHand(n, phand), pitcher, rw).rel);
-    return poolCache[k];
+    const k = JSON.stringify(["H", pitcher, phand, rw]);
+    return cachedPool(k, () => M.pools.hitters.map((n) => ensembleRel(n, batHand(n, phand), pitcher, rw).rel));
   }
   function relieverPool(batters, rw = 0) {
-    const k = "P|" + batters.join(",") + "|" + rw;
-    if (!poolCache[k]) poolCache[k] = M.pools.relievers.map((p) => ensembleRuns(p, batters, rw));
-    return poolCache[k];
+    const k = JSON.stringify(["P", batters, rw]);
+    return cachedPool(k, () => M.pools.relievers.map((p) => ensembleRuns(p, batters, rw)));
   }
 
   // ---------- 評估 ----------
@@ -266,7 +276,7 @@ const Engine = (() => {
   }
 
   /** 與 server.py /api/evaluate 相同的輸入輸出。 */
-  function evaluate(b) {
+  function validateEvaluation(b) {
     if (!M) throw new Error('模型資料尚未載入');
     b={...b};
     // 與 server.py validate_evaluation 相同的範圍檢查；不合法時報錯，不悄悄退回聯盟平均
@@ -284,6 +294,19 @@ const Engine = (() => {
     }
     if (b.date != null && b.date !== M.cutoff) throw new Error('自訂情境使用目前模型日期；歷史情境請用回放');
     if(b.starter!=null&&typeof b.starter!=='boolean')throw new Error('starter 須為布林值或 null');
+    if (typeof b.due_pos !== "string" || !Object.hasOwn(POS_ZH, b.due_pos)) throw new Error("守位無效");
+    for (const [key, high] of [["recent_weight",1], ["fatigue_d2",0.5], ["fatigue_d3",0.5]]) {
+      const value = b[key];
+      if (value != null && (!Number.isFinite(value) || value < 0 || value > high))
+        throw new Error(key + " 須介於 0 至 " + high);
+    }
+    for (const key of ["bench", "pen", "next_batters", "streaks", "lineup_positions"]) {
+      if (b[key] && Object.keys(b[key]).length > 60) throw new Error(key + " 名單無效");
+    }
+    if (Object.hasOwn(b, "next_batters") && (!Array.isArray(b.next_batters) || b.next_batters.length !== 3))
+      throw new Error("接下來三棒須為三位有效且不同的打者");
+    if (["bat_team","fld_team"].some(key => typeof b[key] !== "string" || !Object.hasOwn(M.rosters, b[key])))
+      throw new Error("請選不同的有效球隊");
     const bat=M.rosters?.[b.bat_team],fld=M.rosters?.[b.fld_team];
     if(!bat||!fld||b.bat_team===b.fld_team)throw new Error('請選不同的有效球隊');
     const resolve=(value,pool)=>{
@@ -294,24 +317,39 @@ const Engine = (() => {
       return ids[0];
     };
     b.due=resolve(b.due,bat.hitters);b.pitcher=resolve(b.pitcher,fld.pitchers);
-    for(const [field,pool] of [['bench',bat.hitters],['next_batters',bat.hitters],['pen',fld.pitchers]])if(b[field]!=null){
+    for(const [field,pool] of [['bench',bat.hitters],['next_batters',bat.hitters],['pen',fld.pitchers]])if(Object.hasOwn(b,field)){
       if(!Array.isArray(b[field]))throw new Error('名單格式無效');
       b[field]=b[field].map(n=>resolve(n,pool));
       if(new Set(b[field]).size!==b[field].length)throw new Error('名單不能重複');
     }
     if(b.bench?.includes(b.due))throw new Error('現任打者不能同時列入板凳');
-    if(b.streaks)b.streaks=Object.fromEntries(Object.entries(b.streaks).map(([n,v])=>{
-      const days=whole(v);
-      if(!(days>=0&&days<=10))throw new Error('連續登板天數須為 0 至 10 的整數');
-      return [resolve(n,fld.pitchers),days];
-    }));
+    for (const key of ["lineup_positions", "streaks"]) {
+      if (!Object.hasOwn(b, key) || (key === "streaks" && b[key] == null)) continue;
+      const mapping = b[key];
+      if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) throw new Error(key + " 無效");
+      const normalized = new Map();
+      for (const [name, value] of Object.entries(mapping)) {
+        const id = resolve(name, key === "streaks" ? fld.pitchers : bat.hitters);
+        if (normalized.has(id)) throw new Error(key + " 球員重複");
+        if (key === "streaks") {
+          if (!Number.isInteger(value) || value < 0 || value > 10) throw new Error("連續登板天數須為 0 至 10 的整數");
+        } else if (typeof value !== "string" || !Object.hasOwn(POS_ZH, value)) throw new Error("場上守位資料無效");
+        normalized.set(id, value);
+      }
+      b[key] = Object.fromEntries(normalized);
+    }
+    b.bench ??= [];
+    return b;
+  }
+  function evaluate(input) {
+    const b = validateEvaluation(input);
     const row = {
       inning: +b.inning, half: b.half, bat_score: +b.bat_score, fld_score: +b.fld_score, bases: +b.bases, outs: +b.outs,
       pitcher: b.pitcher, phand: hand(M.phand[b.pitcher]), bat_team: b.bat_team, fld_team: b.fld_team, date: M.cutoff,
     };
     const rw = Math.min(1, Math.max(0, +b.recent_weight || 0));
     const ph = evaluatePinchHit(row, b.due, b.due_pos, b.bench, rw);
-    const next = b.next_batters && b.next_batters.length ? b.next_batters.slice(0, 3) : [b.due];
+    const next = b.next_batters ?? [b.due];
     const starter = b.starter != null ? !!b.starter : isStarter(b.pitcher);
     const pc = b.pitch_count == null || b.pitch_count === "" ? null : +b.pitch_count;
     const pen = b.pen || [];
