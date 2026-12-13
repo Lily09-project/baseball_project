@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 async function engine(model){
  const c={fetch:async()=>({json:async()=>model})};vm.createContext(c);
  const source=fs.readFileSync(path.join(__dirname,'../docs/engine.js'),'utf8')
-   .replace('return { load, evaluate, detail, model: () => M };','return { load, evaluate, detail, runToWin, valueScore, model: () => M };');
+   .replace('model: () => M };','runToWin, valueScore, model: () => M };');
  vm.runInContext(source+'\nthis.engine=Engine;',c);await c.engine.load();return c.engine;
 }
 test('negative local conversion uses parent rather than reversing scoring benefit',async()=>{
