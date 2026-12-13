@@ -203,6 +203,7 @@ async function check(browser,width) {
     assert.doesNotMatch(await summary.innerText(),/6 局前/);
     await fits();
     const matchCard = page.locator('.review-match').first();
+    await matchCard.locator('[data-bt-kind=pen]').press('Enter');
     assert.equal(await matchCard.locator('[data-bt-filter=all]').innerText(),'調度重點');
     if (width===390) {
       for (const selector of ['[data-history-game]','.bt-strip-wrap']) {
@@ -259,19 +260,19 @@ async function check(browser,width) {
     assert.match(page.url(),/replay=2026-04-01/);
     assert.ok(requests.some(p=>p.endsWith('/day-2026-04-01/index.json')));
     assert.ok(!requests.some(p=>p.includes('/day-2026-05-15/')),'unselected day stays unloaded');
-    const moreFilters=page.locator('.bt-more-filters').first();
-    await moreFilters.locator('summary').press('Enter');
-    const noChange=moreFilters.locator('[data-bt-filter=neither]');
+    const dayFilters=page.locator('.bt-more-filters').first();
+    await dayFilters.locator('summary').press('Enter');
+    const noChange=dayFilters.locator('[data-bt-filter=neither]');
     await noChange.press('Enter');
     assert.ok(await noChange.evaluate(button=>button===document.activeElement));
-    await moreFilters.locator('summary').press('Enter');
+    await dayFilters.locator('summary').press('Enter');
     await page.locator('[data-history-score] summary').first().press('Enter');
     await page.locator('[data-history-game]').first().click();
     await page.locator('#replayPaTitle').waitFor();
     await page.goBack();
     await page.locator('.bt-active-filter').first().waitFor();
     assert.equal(await noChange.getAttribute('aria-pressed'),'true');
-    assert.equal(await moreFilters.evaluate(el=>el.open),false);
+    assert.equal(await dayFilters.evaluate(el=>el.open),false);
     assert.equal(await page.locator('[data-history-score]').first().evaluate(el=>el.open),true);
     assert.equal(new URL(page.url()).searchParams.get('replay'),'2026-04-01');
     await openTimelineComparison();
