@@ -78,13 +78,18 @@ const BacktestView = (() => {
         <p role="status">${emptyMessage}</p>
         ${filter==='all'?'':'<button type="button" data-bt-reset>回到調度重點</button>'}
       </div>`;
-      element.innerHTML=`<div class="bt-kind"><button type="button" data-bt-kind="pen" aria-pressed="${kind==='pen'}">換投回顧</button><button type="button" data-bt-kind="ph" aria-pressed="${kind==='ph'}">換打回顧</button></div>
-        <div class="bt-filter-bar" role="group" aria-label="依決策打席分類">
-          <div class="bt-groups">${quickFilters.map(filterButton).join('')}</div>
-          <details class="bt-more-filters" ${moreOpen?'open':''}>
-            <summary>更多篩選${extraActive?`<span class="bt-active-filter">${labels[filter]}</span>`:''}</summary>
-            <div class="bt-groups">${Object.keys(labels).filter(key=>!quickFilters.includes(key)).map(filterButton).join('')}</div>
-          </details>
+      element.innerHTML=`<div class="bt-controls">
+          <div class="bt-kind" role="group" aria-label="回顧類型">
+            <button type="button" data-bt-kind="pen" aria-pressed="${kind==='pen'}">換投回顧</button>
+            <button type="button" data-bt-kind="ph" aria-pressed="${kind==='ph'}">換打回顧</button>
+          </div>
+          <div class="bt-filters" role="group" aria-label="依決策打席分類">
+            <div class="bt-groups">${quickFilters.map(filterButton).join('')}</div>
+            <details class="bt-more-filters"${moreOpen?' open':''}>
+              <summary>更多篩選${extraActive?`<span class="bt-active-filter">${labels[filter]}</span>`:''}</summary>
+              <div class="bt-groups">${Object.keys(labels).filter(key=>!quickFilters.includes(key)).map(filterButton).join('')}</div>
+            </details>
+          </div>
         </div>
         ${strip(rows)}
         ${visible.length?'<div class="bt-lanes" aria-hidden="true"><span>時點</span><span>原人選</span><span>系統建議</span><span>實際調度</span></div>':''}

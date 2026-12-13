@@ -47,7 +47,17 @@ class FieldingPlanTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256((day/'index.json').read_bytes()).hexdigest(),data['replay_index_sha256'],day.name)
             self.assertEqual(data['date'],index['date'],day.name)
             self.assertEqual(len(data['plans']),data['counts']['pas_with_plan'],day.name)
+            self.assertEqual(data['batch_id'],index['batch_id'])
+            self.assertEqual(sum(map(len,data['plans'].values())),data['counts']['candidate_plans'])
+            if 'source_hashes' in data:
+                self.assertEqual(set(data['source_hashes']),{'ldkrsi:2023','ldkrsi:2024'})
+                for digest in data['source_hashes'].values():
+                    self.assertRegex(digest,r'^[0-9a-f]{64}$')
             for pid,choices in data['plans'].items():
+                for name, plan in choices.items():
+                    self.assertEqual(plan['incoming'],name)
+                    self.assertIs(plan['requires_confirmation'],True)
+                    self.assertEqual(plan['cutoff'],index['date'])
                 self.assertIn(pid,index['files'],f'{day.name}：{pid} 不在回放索引')
                 candidates=json.loads((day/index['files'][pid]).read_text(encoding='utf8'))['ph']['candidates']
                 for name in choices:

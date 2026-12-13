@@ -16,7 +16,11 @@ function fixture() {
     PitchChange:{mount:o=>context.lastMount=o,staticResult:()=>{}},fetch:async()=>({ok:true,json:async()=>({})})};
   let code = fs.readFileSync(path.join(__dirname,'../docs/app.js'),'utf8');
   code = code.slice(0,code.lastIndexOf('init().catch'));
-  vm.createContext(context); vm.runInContext(code,context);
+  vm.createContext(context);
+  for (const file of ['api','replay-ui','player-ui','evaluation-ui']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../docs',file+'.js'),'utf8'),context);
+  }
+  vm.runInContext(code,context);
   return {context,node,eval:s=>vm.runInContext(s,context)};
 }
 const deferred = ()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -720,8 +724,10 @@ test('single-day review preserves the current date scope without reviving the se
  const html=f.node('#reviewBody').innerHTML;
  assert.equal((html.match(/<article /g)||[]).length,1);
  assert.match(html,/查看當日打席/);
- assert.doesNotMatch(html,/6 局起顯示換人提示/);
- assert.match(f.node('#historyMethodScope').textContent,/6 局起顯示換人提示，門檻為 1 個百分點/);
+ assert.match(html,/<time datetime="2026-10-04">2026\/10\/04<\/time>/);
+ assert.match(html,/客隊.*主隊/);
+ assert.doesNotMatch(html,/6 局起/);
+ assert.match(f.node('#historyMethodScope').textContent,/6 局起.*1 個百分點/);
  assert.match(html,new RegExp('data-history-game="'+selected[0].game+'"'));
  assert.doesNotMatch(html,/全聯盟回測|提早建議時的中位數|分歧最大的打席/);
 });
@@ -1187,12 +1193,27 @@ test('single-day navigation contains only overview and replay, with no validatio
  assert.doesNotMatch(code,/BacktestView\.validation|#modelValidation|#validationTitle/);
 });
 
+test('threshold meter scales the candidate gap against the switch threshold and stays decorative',()=>{
+ const f=fixture();
+ assert.equal(f.eval('thresholdMeter(-0.3)'),'');
+ assert.equal(f.eval('thresholdMeter(NaN)'),'');
+ const under=f.eval('thresholdMeter(0.92)');
+ assert.match(under,/aria-hidden="true"/);
+ assert.match(under,/reco-meter-fill" style="width:83\.6%"/);
+ assert.match(under,/reco-meter-gate" style="left:90\.9%"/);
+ assert.doesNotMatch(under,/is-over/);
+ const over=f.eval('thresholdMeter(2)');
+ assert.match(over,/reco-meter is-over/);
+ assert.match(over,/width:90\.9%/);
+ assert.match(over,/left:45\.5%/);
+});
+
 test('concise recommendation keeps sample and model-disagreement states without asserting certainty',()=>{
  const f=fixture();
  f.context.cands=[{角色:'現任',球員:'Current',預估勝率:0,階層式:0,機器學習:0,樣本球數:1000},
  {角色:'代打',球員:'Next',守備:'ok',預估勝率:2,階層式:2,機器學習:2,樣本球數:10}];
  assert.equal(f.eval('recommendation(cands).title'),'Next 代打');
- assert.match(f.eval('recommendationCard(recommendation(cands))'),/Next 相對現任.*\+2\.00/);
+ assert.match(f.eval('recommendationCard(recommendation(cands))'),/Next 相對現任[\s\S]*\+2\.00[\s\S]*換人門檻/);
  assert.match(f.eval('recommendation(cands).text'),/樣本有限/);
  f.context.cands[1].機器學習=-1;
  assert.match(f.eval('recommendation(cands).text'),/模型排序不同/);
@@ -1285,6 +1306,17 @@ test('demo picks the due batter when a saved lineup labels options by batting or
  assert.equal(f.eval("selectByLabel('#dueBatter','胡金龍')"),true);assert.equal(select.value,'c');
  assert.equal(f.eval("selectByLabel('#dueBatter','棒')"),false);
 });
+test('demo reports a missing DH option in both layouts without running an evaluation',async()=>{
+ const f=fixture();
+ f.eval(`currentPage=()=> 'evaluation'; S.ready=true; audienceMode='general';
+  $('#myTeam').value=DEMO.myTeam; $('#oppTeam').value=DEMO.oppTeam;
+  applySituation=async()=>scenarioGeneration;
+  selectByLabel=id=>id!=='#duePos';
+  evaluateCustom=()=>{throw Error('missing DH must not evaluate');}`);
+ await f.eval('loadDemo()');
+ assert.match(f.node('#demoStatus').textContent,/確認打者守位/);
+ assert.equal(f.node('#demoPreviewStatus').textContent,f.node('#demoStatus').textContent);
+});
 test('replay shortcut explains when the current list has no system suggestion',()=>{
  const f=fixture();f.eval('openFirstSuggestion()');
  assert.match(f.node('#replayFirstStatus').textContent,/沒有建議換人/);
@@ -1321,4 +1353,16 @@ test('evaluation previews explain fielding without recording a substitution',()=
  assert.match(html,/承接原棒次/);
  assert.doesNotMatch(html,/<button|data-apply-sub/);
  assert.equal(f.eval("pinchHitPreview({view:'replay'},previewRow)"),'');
+});
+
+test('shared reads still enforce the requested replay batch and validator', async () => {
+  const f = fixture();
+  let calls = 0;
+  f.context.fetch = async () => ({ok:true, json: async () => ({batch_id:'first', n:++calls})});
+  await f.eval("json('day.json',{replayBatch:'first'})");
+  await assert.rejects(f.eval("json('day.json',{replayBatch:'second'})"), /批次不同/);
+  assert.equal(calls, 1);
+  await f.eval("json('day.json',{replayBatch:'first'})");
+  await assert.rejects(f.eval("json('day.json',{validate(){throw Error('schema')}})"), /schema/);
+  assert.equal(calls, 2);
 });

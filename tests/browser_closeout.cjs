@@ -47,15 +47,10 @@ async function demoPreview(context) {
     assert.match(scheme,/^(?:only light|light only)$/);
     assert.equal(await page.locator('[data-theme-toggle], [data-set-theme]').count(),0);
     const desktop = width >= 1001;
-    const demo = page.locator(desktop?'#demoPreviewBtn:enabled':'#demoBtn:enabled');
+    const demo = page.locator(desktop ? '#demoPreviewBtn:enabled' : '#demoBtn:enabled');
     await demo.waitFor();
-    assert.equal(await page.locator(desktop?'#demoBtn':'#demoPreviewBtn').isVisible(),false);
-    assert.equal(await page.locator('#result').isVisible(),desktop);
-    if(desktop) {
-      const preview=page.locator('.evaluation-demo-preview');
-      assert.match(await preview.innerText(),/8 局上[\s\S]*統一 1：2 富邦[\s\S]*二壘有人/);
-      await preview.locator('.evaluation-guide-field').waitFor();
-    }
+    assert.equal(await page.locator(desktop ? '#demoBtn' : '#demoPreviewBtn').isVisible(),false);
+    if (desktop) assert.match(await page.locator('.demo-preview-score').innerText(),/8 局上[\s\S]*統一 1：2 富邦/);
     const bounds = await demo.boundingBox();
     assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 640,
       'the demo button must be visible on initial load without scrolling');
@@ -65,13 +60,19 @@ async function demoPreview(context) {
     assert.equal((await page.locator('#resultBody .sb-inning').innerText()).trim(), '8\n局上');
     await page.waitForFunction(() => document.activeElement.id === 'result');
     assert.equal(await page.locator('#resultBody .scoreboard').isVisible(), true);
-    const resultHeading = page.getByRole('heading', {name:'評估結果',exact:true});
     const recommendation = page.locator('#resultBody .reco');
     assert.match(await recommendation.innerText(), /續用 林佳緯.*\s[\s\S]*\+0\.92 百分點[\s\S]*1\.00 百分點/);
-    assert.match(await recommendation.locator('dt').first().innerText(),/陳鏞基/);
-    const [gap,threshold]=await recommendation.locator('dd').evaluateAll(items=>items.map(item=>item.getBoundingClientRect().right));
-    assert.equal(gap,threshold,'delta and threshold align in the same column');
-    if(!desktop) {
+    assert.match(await recommendation.locator('dt').first().innerText(), /陳鏞基 相對現任/);
+    const [deltaEdge, thresholdEdge] = await recommendation.locator('dd').evaluateAll(
+      terms => terms.map(term => term.getBoundingClientRect().right));
+    assert.equal(deltaEdge,thresholdEdge);
+    assert.match(await page.locator('#resultAnnounce').textContent(), /續用 林佳緯.*陳鏞基 相對現任 \+0\.92 百分點/);
+    const comparison = page.locator('.decision-fast-read');
+    assert.equal(await comparison.locator('.quick-delta-track').count(),2);
+    assert.equal(await comparison.locator('.quick-delta-track').first().getAttribute('aria-hidden'),'true');
+    assert.match(await comparison.innerText(),/現任[\s\S]*林佳緯[\s\S]*陳鏞基[\s\S]*\+0\.92/);
+    if (!desktop) {
+      const resultHeading = page.getByRole('heading', {name:'評估結果',exact:true});
       await page.waitForFunction(() => {
         const top = document.querySelector('.site-header').getBoundingClientRect().bottom;
         const heading = document.querySelector('#resultHeading').getBoundingClientRect();
@@ -85,6 +86,20 @@ async function demoPreview(context) {
         candidate.locator('.evaluation-score').boundingBox(),
       ]);
       assert.ok(difference && score && difference.y < score.y, 'show the win-probability change before the percentile');
+      const detail = candidate.locator('[data-row-detail]');
+      await detail.press('Enter');
+      await page.locator('table.heat').waitFor();
+      await page.waitForFunction(() => {
+        const header = document.querySelector('.site-header').getBoundingClientRect();
+        const title = document.querySelector('#matchupTitle').getBoundingClientRect();
+        const matrix = document.querySelector('table.heat').getBoundingClientRect();
+        const pitchMix = document.querySelector('#pitchArsenal').getBoundingClientRect();
+        return document.activeElement.id === 'matchupDetails' &&
+          title.top >= header.bottom && matrix.bottom <= innerHeight && matrix.bottom < pitchMix.top;
+      });
+      assert.match(await page.locator('#matchupTitle').innerText(), /陳鏞基 vs 魔力藍/);
+      await page.locator('#matchupReturn').press('Enter');
+      assert.equal(await detail.evaluate(button => button === document.activeElement), true);
       await page.locator('.result-return').click();
       assert.equal(new URL(page.url()).hash, '#workspace');
     }
@@ -203,17 +218,38 @@ async function evaluation(page) {
 async function lineup(context) {
   const first = await context.newPage(), second = await context.newPage();
   await openLineup(first);
-  const apply=first.locator('#lineupApply');
-  const dock=first.locator('.lineup-apply-dock');
-  assert.equal(await first.locator('#lineupFilled').innerText(),'已填 9/9 棒');
-  assert.equal(await apply.getAttribute('data-can-apply'),'true');
-  assert.equal(await dock.evaluate(el=>getComputedStyle(el).position),width<=600?'fixed':'static');
-  await first.locator('#lineupJumpOrder').press('Enter');
-  assert.equal(await first.evaluate(()=>document.activeElement.id),'lineupOrderTitle');
-  await apply.press('Enter');
-  await first.getByText('配置已套用並保存。').waitFor();
-  assert.equal(await apply.getAttribute('data-can-apply'),'false');
-  assert.equal(await dock.evaluate(el=>getComputedStyle(el).position),'static');
+  const jump = first.locator('#lineupJumpOrder');
+  const applyBar = first.locator('.lineup-apply-bar');
+  assert.match(await first.locator('#lineupFilled').innerText(),/9\/9/);
+  assert.equal(await jump.isVisible(),width<=900);
+  if (width<=600) {
+    await first.locator('#lineupFilled').click();
+    await first.evaluate(()=>window.scrollTo(0,0));
+    const viewport = first.viewportSize();
+    const apply = await first.locator('#lineupApply').boundingBox();
+    assert.ok(apply.y+apply.height<=viewport.height,'a valid draft can be applied without scrolling past the roster');
+    await jump.press('Enter');
+    const orderTitle = first.locator('#lineupOrderTitle');
+    assert.equal(await orderTitle.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await applyBar.evaluate(el=>getComputedStyle(el).position),'static',
+      'keyboard focus in the lineup is unobscured by the action bar');
+    await assertFits(first);
+  }
+  const applyButton = first.locator('#lineupApply');
+  const savedMessage = first.getByText('配置已套用並保存。');
+  if (width<500) {
+    await first.locator('#lineupFilled').tap();
+    await first.evaluate(()=>window.scrollTo(0,0));
+    await applyButton.tap();
+    await savedMessage.waitFor();
+    const message = await savedMessage.boundingBox();
+    assert.ok(message.y>=0 && message.y+message.height<=first.viewportSize().height,
+      'touching Apply keeps its confirmation on screen');
+  } else {
+    await applyButton.press('Enter');
+    await savedMessage.waitFor();
+  }
+  assert.equal(await applyBar.getAttribute('data-ready'),null);
   await openLineup(second);
   const starting = await first.locator('#lineupRows [data-pick="0"]').innerText();
   await first.locator('[data-move="0"][data-step="1"]').press('Enter');
