@@ -105,22 +105,33 @@ const Engine = (() => {
   // ---------- 守備 ----------
   const positionsOf = (name) => M.eligible[name] || [];
   const canPlay = (name, pos) => pos === "DH" || positionsOf(name).includes(pos);
-  function defensePlan(outPos, inName, benchAfter) {
-    if (outPos === 'DH') return ['ok', `${playerName(inName)} 接任指定打擊`, 'direct'];
+  function defensePlan(outPos, inName, benchAfter, eligible=canPlay, label=playerName) {
+    if (outPos === 'DH') return ['ok', `${label(inName)} 接任指定打擊`, 'direct'];
     let msg, status, replacement;
-    if (canPlay(inName, outPos)) {
-      msg = `${playerName(inName)} 可直接接守${POS_ZH[outPos]}`; status = 'ok';
+    if (eligible(inName, outPos)) {
+      msg = `${label(inName)} 可直接接守${POS_ZH[outPos]}`; status = 'ok';
     } else {
-      const cover = benchAfter.filter((b) => canPlay(b, outPos));
+      const cover = benchAfter.filter((b) => eligible(b, outPos));
       if (!cover.length) return ["unknown", `沒有已確認可接守${POS_ZH[outPos]}的紀錄；需人工確認`, 'unconfirmed'];
       replacement = cover[0];
-      msg = `需由 ${playerName(replacement)} 接守${POS_ZH[outPos]}（再消耗 1 名板凳）`; status = 'warn';
+      msg = `需由 ${label(replacement)} 接守${POS_ZH[outPos]}（再消耗 1 名板凳）`; status = 'warn';
     }
-    if (outPos === "C" && !benchAfter.some(b=>b!==inName&&b!==replacement&&canPlay(b,"C"))) {
+    if (outPos === "C" && !benchAfter.some(b=>b!==inName&&b!==replacement&&eligible(b,"C"))) {
       msg += "；之後板凳已無備用捕手";
       if (status === "ok") status = "warn";
     }
     return [status, msg, replacement?'replacement':'direct'];
+  }
+  function previewBenchFielding(outPos, players, label=id=>id) {
+    const byId = new Map(players.map(player=>[player.name,player]));
+    const names = [...byId.keys()];
+    // The roster already includes position thresholds and the extra catcher rule.
+    const eligible = (id,pos) => pos==='C' ? byId.get(id)?.catcher===true : Object.hasOwn(byId.get(id)?.positions||{},pos);
+    if (!Object.hasOwn(POS_ZH,outPos)) return names.map(name=>({name,status:'unknown',reason:'請先確認現任守位。'}));
+    return names.map(name=>{
+      const [status,reason] = defensePlan(outPos,name,names.filter(id=>id!==name),eligible,label);
+      return {name,status,reason};
+    });
   }
 
   // ---------- 疲勞 ----------
@@ -235,6 +246,30 @@ const Engine = (() => {
     const rest = out.slice(1).sort((a, b) => (Math.round(b.預估勝率 * 1e12) - Math.round(a.預估勝率 * 1e12)) || (a.球員 < b.球員 ? -1 : a.球員 > b.球員 ? 1 : 0));
     return { rows: [out[0], ...rest], slope };
   }
+  function comparePitchers(left, right, estimate) {
+    const difference = Math.round(estimate(left) * 1e12) - Math.round(estimate(right) * 1e12);
+    return difference || (left.投手 < right.投手 ? -1 : left.投手 > right.投手 ? 1 : 0);
+  }
+  function bullpenFatigueSensitivity(rows, leverage, threshold) {
+    if (!Array.isArray(rows) || !Number.isFinite(leverage) || leverage < 0 ||
+        !Number.isFinite(threshold) || threshold <= 0) return null;
+    const current = rows.find(row => row.角色 === '場上');
+    const candidates = rows.filter(row => row.角色 === '牛棚');
+    if (!current || !candidates.length) return null;
+    const pool = [current, ...candidates];
+    if (pool.some(row => !Number.isFinite(row.預估失分) || !Number.isFinite(row.疲勞調整)) ||
+        !pool.some(row => row.疲勞調整 !== 0)) return null;
+    // Keep the published ranking and exact delta for the official calculation.
+    const official = candidates[0];
+    if (!Number.isFinite(official.守方勝率增減)) return null;
+    const baseRuns = row => row.預估失分 - row.疲勞調整;
+    const bestWithoutFatigue = candidates.reduce((first, next) => comparePitchers(first, next, baseRuns) <= 0 ? first : next);
+    const decision = (row, delta) => ({ pitcher:row.投手, delta, replacement:delta >= threshold ? row.投手 : null });
+    const withFatigue = decision(official, official.守方勝率增減);
+    const withoutFatigue = decision(bestWithoutFatigue, (baseRuns(current) - baseRuns(bestWithoutFatigue)) * leverage);
+    return { current: current.投手, withFatigue, withoutFatigue,
+      changesRecommendation: withFatigue.replacement !== withoutFatigue.replacement };
+  }
   function evaluateBullpen(row, nextBatters, pen, pc, starter, opts = {}) {
     const slope = runToWin(row.inning, row.half, row.bat_score, row.fld_score, row.bases, row.outs);
     const [fatRuns, fatWarn] = outlook(pc, starter, nextBatters.length);
@@ -243,14 +278,15 @@ const Engine = (() => {
     const rows = [row.pitcher, ...pen.filter((p) => p !== row.pitcher)].map((pit) => {
       const ph = hand(M.phand[pit]);
       const cur = pit === row.pitcher;
-      const runs = ensembleRuns(pit, nextBatters, rw);
       const streak = +streaks[pit] || 0, penPa = streakPenalty(streak, opts);
       const form = rw ? recentForm(pit, "pit") : 0;
       const extra = (cur ? fatRuns : 0) + penPa * nextBatters.length;
       const hRuns = nextBatters.map(b => matchup(b, batHand(b, ph), pit).per_pa);
       const gRuns = nextBatters.map(b => mlAbs(b, pit));
+      const blended = hRuns.map((h,i) => gRuns[i] == null ? h : (1 - M.ml.w) * h + M.ml.w * gRuns[i]);
+      const runs = blended.reduce((total,value) => total + value, 0) + rw * form * nextBatters.length;
       const details = nextBatters.map((b,i) => ({batter:b,
-        runs:(gRuns[i] == null ? hRuns[i] : (1 - M.ml.w) * hRuns[i] + M.ml.w * gRuns[i]) + rw * form,
+        runs:blended[i] + rw * form,
         fatigue:(cur ? penalty((pc || 0) + M.ppa * i, starter) : 0) + penPa}));
       return {
         角色: cur ? "場上" : "牛棚", 投手: pit, 投: ph, 價值分數: valueScore(runs + extra, pool, false),
@@ -264,7 +300,7 @@ const Engine = (() => {
     });
     const curRuns = rows[0].預估失分;
     rows.forEach((r) => (r.守方勝率增減 = -(r.預估失分 - curRuns) * slope * 100));
-    return [rows[0], ...rows.slice(1).sort((a, b) => (Math.round(a.預估失分 * 1e12) - Math.round(b.預估失分 * 1e12)) || (a.投手 < b.投手 ? -1 : a.投手 > b.投手 ? 1 : 0))];
+    return [rows[0], ...rows.slice(1).sort((a, b) => comparePitchers(a, b, row => row.預估失分))];
   }
   function pitchMixPayload(pitcher) {
     const res = {};
@@ -381,5 +417,5 @@ const Engine = (() => {
     };
   }
 
-  return { load, evaluate, detail, model: () => M };
+  return { load, evaluate, detail, bullpenFatigueSensitivity, previewBenchFielding, model: () => M };
 })();
