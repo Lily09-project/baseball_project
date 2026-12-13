@@ -1700,6 +1700,13 @@ function recommendation(cands) {
     text:`相對 ${cur["球員"]} 續打。${disagree ? "模型排序不同。" : low ? "樣本有限。" : ""}${def}`};
 }
 
+/* 門檻量尺：候選相對現任的差距 vs 換人門檻；數字已在上方 dl，量尺只做視覺輔助 */
+function thresholdMeter(delta) {
+  if (!Number.isFinite(delta) || delta <= 0) return '';
+  const max = Math.max(SUGGEST_GAP, delta) * 1.1;
+  const pct = v => (Math.min(v, max) / max * 100).toFixed(1);
+  return `<div class="reco-meter${delta >= SUGGEST_GAP ? ' is-over' : ''}" aria-hidden="true"><span class="reco-meter-fill" style="width:${pct(delta)}%"></span><span class="reco-meter-gate" style="left:${pct(SUGGEST_GAP)}%"></span></div>`;
+}
 function recommendationCard({kind='go',title,text,comparison}) {
   return `<div class="reco ${kind}">
     <h3>${N(title)}</h3>
@@ -1707,7 +1714,7 @@ function recommendationCard({kind='go',title,text,comparison}) {
       <dt>${N(comparison.name)} 相對現任</dt>
       <dd class="${cls(comparison.delta,0)}">${deltaMarkup(comparison.delta)}</dd>
       <dt>換人門檻</dt><dd>${SUGGEST_GAP.toFixed(2)} <span class="delta-unit">百分點</span></dd>
-    </dl>`:''}
+    </dl>${thresholdMeter(comparison.delta)}`:''}
     ${text?`<p>${N(text)}</p>`:''}
   </div>`;
 }

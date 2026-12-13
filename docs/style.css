@@ -1871,3 +1871,61 @@ body { background-image: radial-gradient(1100px 360px at 50% -140px, rgb(30 64 1
     .result-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-inline:8px; margin-bottom:8px; }
   }
 }
+
+/* ===== 12/13 新版設計：結論先行 ===== */
+/* 1. 頁首與主要導覽合成一條深藍帶，底部一條橘線 */
+.site-header { background:#0f1b33; border-bottom:0; }
+.workspace-navigation {
+  max-width:none; margin:0; color:#c7d2e8; background:#0f1b33; border-bottom:3px solid var(--clay);
+  padding:4px max(var(--workspace-gutter), calc((100% - var(--workspace-width)) / 2 + var(--workspace-gutter))) 0;
+}
+.workspace-navigation .audience-control { margin:0; padding:0; }
+.workspace-navigation #audienceStatus { color:#c7d2e8; }
+.workspace-navigation #audienceSeg { background:rgb(255 255 255 / .08); border:1px solid rgb(255 255 255 / .14); box-shadow:none; }
+.workspace-navigation #audienceSeg button { color:#dbe3f2; background:transparent; }
+.workspace-navigation #audienceSeg button.on { color:#0f1b33; background:#ffffff; box-shadow:inset 0 -3px var(--entry); }
+.workspace-navigation .feature-nav { border-bottom:0; margin-top:6px; }
+.workspace-navigation:has(.feature-nav[hidden]) { padding-bottom:12px; }
+.workspace-navigation .feature-nav button { color:#c7d2e8; padding-bottom:13px; }
+.workspace-navigation .feature-nav button[aria-current="page"] { color:#ffffff; background:transparent; font-weight:700; }
+.workspace-navigation .feature-nav button[aria-current="page"]::after { background:#ffffff; inset:auto 0 0; }
+@media (hover:hover) {
+  .workspace-navigation .feature-nav button:not(:disabled):hover { color:#ffffff; }
+  .workspace-navigation #audienceSeg button:not(.on):not(:disabled):hover { color:#ffffff; background:rgb(255 255 255 / .08); }
+}
+.workspace-navigation :is(button):focus-visible { outline:3px solid #fbbf24; outline-offset:2px; }
+
+/* 2. 結論卡：標題加大、門檻量尺；桌機左右兩欄 */
+.reco { background:var(--panel); border-inline-start:0; padding:22px 24px; }
+.reco h3 { font-size:clamp(22px, 2.6vw, 32px); font-weight:800; }
+.reco h3::before {
+  content:"評估結論"; content:"評估結論" / "";
+  display:block; width:max-content; margin-bottom:8px; padding:2px 10px; border-radius:999px;
+  background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:700; letter-spacing:.04em;
+}
+.reco-meter { position:relative; max-width:32rem; height:12px; margin:12px 0 6px; border-radius:999px; background:var(--section-tint); box-shadow:inset 0 0 0 1px var(--section-line); }
+.reco-meter-fill { position:absolute; inset:0 auto 0 0; border-radius:inherit; background:var(--accent); }
+.reco-meter.is-over .reco-meter-fill { background:var(--pos); }
+.reco-meter-gate { position:absolute; top:-5px; bottom:-5px; border-inline-start:2px dashed var(--text); }
+@media (min-width:1001px) {
+  .reco:has(.reco-meter) {
+    display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); column-gap:32px; align-items:center;
+    grid-template-areas:"title compare" "note meter";
+  }
+  .reco:has(.reco-meter) h3 { grid-area:title; }
+  .reco:has(.reco-meter) .reco-comparison { grid-area:compare; margin:0; }
+  .reco:has(.reco-meter) .reco-meter { grid-area:meter; max-width:none; }
+  .reco:has(.reco-meter) > p { grid-area:note; margin:0; align-self:start; }
+  .reco:has(.reco-meter) .reco-comparison { max-width:none; }
+}
+
+/* 3. 手機結果標題列：白底一條，「調整情境」做成按鈕 */
+@media (max-width:1000px) {
+  #result:has(#resultBody:not(.hidden)) .result-heading {
+    padding:8px 8px 8px 14px; background:var(--panel); border:1px solid var(--section-line); border-radius:var(--radius-card);
+  }
+  .result-heading .result-return {
+    min-height:44px; padding:0 14px; border:1px solid var(--section-line); border-radius:var(--radius-control);
+    font-weight:700; background:var(--panel);
+  }
+}
