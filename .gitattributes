@@ -21,7 +21,6 @@
 /docs/pitch-change.js -text
 /docs/pitcher-groups.js -text
 /docs/style.css -text
-/docs/theme.js -text
 /scripts/audit_player_numbers.py -text
 /scripts/closeout_batch.py -text
 /scripts/decision_sampling_sensitivity.py -text
