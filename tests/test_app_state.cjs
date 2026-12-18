@@ -461,12 +461,14 @@ test('pitcher comparison keeps fatigue warning visible and collapses per-batter 
  assert.ok(html.indexOf('class="next-matchup-chart benefit-chart"')>html.indexOf('<details>'));
  assert.doesNotMatch(html,/<details open/);assert.match(html,/查看差距拆解/);
 });
-test('mobile row details preserve sample and fatigue-adjusted value without inventing another score',()=>{
- const f=fixture();f.context.row={樣本球數:321,預估失分:-.023,疲勞調整:.012,可信度:'低'};
- const html=f.eval('mobileRowDetails(row,true)');
- assert.match(html,/321 球/);assert.match(html,/失分價值 -0.023 分/);assert.match(html,/含疲勞 \+0.012/);
+test('row evidence preserves sample and fatigue-adjusted value without inventing another score',()=>{
+ const f=fixture();f.context.row={投手:'P',球員:'B',角色:'場上',樣本球數:321,預估失分:-.023,疲勞調整:.012,可信度:'低'};
+ const html=f.eval("rowEvidence({view:'offense'},row,'pen')");
+ assert.match(html,/321 球/);assert.match(html,/失分價值<\/dt><dd>-0.023 分/);assert.match(html,/含疲勞 \+0.012/);
+ assert.match(html,/<summary>依據<\/summary>/);assert.match(html,/data-player-note="P"/);
  assert.doesNotMatch(html,/<details[^>]* open|NaN|undefined/);
- assert.match(f.eval('mobileRowDetails(row,false)'),/321 球 · 低樣本/);
+ f.context.row.角色='現任';
+ assert.match(f.eval("rowEvidence({view:'offense'},row,'ph')"),/321 球 · 低樣本/);
 });
 test('hitter source chart compares actual values to current with a shared scale and missing components',()=>{
  const f=fixture();f.context.current={本身能力:.1,球路適性:.05};
@@ -1009,8 +1011,9 @@ test('conditional fielding plan appears separately and never changes the origina
 
 test('numeric cards preserve missing samples, valid score bounds and safe chart scales',()=>{
  const f=fixture();f.context.row={樣本球數:null,預估失分:null,疲勞調整:0};
- const html=f.eval('mobileRowDetails(row,true)');
- assert.match(html,/— 球/);assert.match(html,/失分價值 — 分/);assert.doesNotMatch(html,/NaN|undefined/);
+ f.context.row.投手='P';f.context.row.角色='牛棚';
+ const html=f.eval("rowEvidence({view:'offense'},row,'pen')");
+ assert.match(html,/— 球/);assert.match(html,/失分價值<\/dt><dd>— 分/);assert.doesNotMatch(html,/NaN|undefined/);
  for(const score of [NaN,Infinity,-1,0,101,null]){
   f.context.score=score;assert.match(f.eval('scoreBadge(score,"test")'),/基準不足/);
  }
@@ -1348,11 +1351,12 @@ test('player notes show season lines and head-to-head counts only for custom eva
 });
 test('evaluation previews explain fielding without recording a substitution',()=>{
  const f=fixture();
- f.context.previewRow={'球員':'B','守備說明':'可直接接守','守備':'ok'};
- const html=f.eval("pinchHitPreview({view:'offense'},previewRow)");
- assert.match(html,/承接原棒次/);
+ f.context.previewRow={'球員':'B','角色':'代打','守備說明':'可直接接守','守備':'ok','樣本球數':10,'可信度':'低'};
+ const html=f.eval("rowEvidence({view:'offense'},previewRow,'ph')");
+ assert.match(html,/若代打<\/dt><dd>B 承接原棒次/);
  assert.doesNotMatch(html,/<button|data-apply-sub/);
- assert.equal(f.eval("pinchHitPreview({view:'replay'},previewRow)"),'');
+ const replay=f.eval("rowEvidence({view:'replay'},previewRow,'ph')");
+ assert.doesNotMatch(replay,/承接原棒次|data-player-note/);
 });
 
 test('shared reads still enforce the requested replay batch and validator', async () => {

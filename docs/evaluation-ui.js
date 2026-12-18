@@ -1,8 +1,12 @@
 "use strict";
-function pinchHitPreview(R,row) {
-  if(R.view==='replay')return '';
-  return `<details class="pinch-hit-preview"><summary>預覽代打</summary><p>${N(row['球員'])} 若代打，將承接原棒次。</p>
-    <p>下個守備半局：${fieldingMessage(row)}</p></details>`;
+/* 候選列的「依據」：季成績與對戰（點開才載入）、樣本與數據、代打後的守備，收在同一個展開區 */
+function rowEvidence(R,x,kind) {
+  const pen=kind==='pen', name=x[pen?'投手':'球員'], cur=x['角色']===(pen?'場上':'現任'), live=R.view!=='replay';
+  const items=[['樣本',`${countNumber(x['樣本球數'])} 球${pen?'':' · '+esc(x['可信度'])+'樣本'}`]];
+  if(!pen&&Number.isFinite(x['預估勝率']))items.push(['相對聯盟平均',esc(deltaLabel(x['預估勝率']))]);
+  if(pen)items.push(['失分價值',`${fixedNumber(x['預估失分'])} 分${x['疲勞調整']>.0005?'（含疲勞 +'+x['疲勞調整'].toFixed(3)+'）':''}`]);
+  if(!pen&&!cur&&live)items.push(['若代打',`${N(name)} 承接原棒次；下個守備半局：${fieldingMessage(x)}`]);
+  return `<details class="row-evidence"${live?` data-player-note="${esc(name)}"`:''}><summary>依據</summary>${live?'<div class="row-evidence-notes" role="status"></div>':''}<dl>${items.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`;
 }
 function phTable(R) {
   const c = R.candidates;
@@ -13,7 +17,7 @@ function phTable(R) {
     const d = x["守備"];
     return `<tr data-batter="${esc(x["球員"])}" class="${cur ? "cur" : ""} ${best ? "best-row" : ""} ${keep[i] ? "" : "more-row"}">
       <td class="ncell"><span class="role">${cur ? "現任" : "代打"}</span>${cur?'':comparisonCircle(R,"ph",x["球員"])}${officialPlayerLink(x["球員"])} ${handChip(x["打擊"])}${best ? `<span class="best">估計較佳</span>` : ""}${rowDetailButton(x["球員"])}
-        <div class="parts">${x["可守"] && x["可守"] !== "-" ? x["可守"].split(",").map((p) => esc(posName(p))).join("・") : "無守位紀錄（限 DH）"}</div>${reasonsHtml(batterReasons(x, R))}<div class="row-tools">${cur ? "" : pinchHitPreview(R,x)}${playerNotesDisclosure(R,x["球員"])}${mobileRowDetails(x,false)}</div></td>
+        <div class="parts">${x["可守"] && x["可守"] !== "-" ? x["可守"].split(",").map((p) => esc(posName(p))).join("・") : "無守位紀錄（限 DH）"}</div>${reasonsHtml(batterReasons(x, R))}<div class="row-tools">${rowEvidence(R,x,"ph")}</div></td>
       <td class="evaluation-score">${scoreBadge(x["價值分數"], `面對 ${R.situation.pitcher} 的比較池百分位`)}</td>
       <td class="evaluation-value"><span class="mobile-value-label">${cur?'現任基準':'相對現任'}</span><div class="vcell"><span class="vnum num ${cls(cur?0:x['相對現任'],.02)}">${cur?'基準':deltaMarkup(x['相對現任'])}</span>${dbar(cur?0:x['相對現任'],0,scale)}</div></td>
       <td class="evaluation-warning"><div class="def"><span class="d ${d}">${d === "ok" ? "✓" : d === "warn" ? "!" : d === "unknown" ? "?" : "✕"}</span><span>${fieldingMessage(x,cur)}</span></div></td>
@@ -35,7 +39,7 @@ function penTable(R) {
     const best = !cur && i === 1 && x["守方勝率增減"] > 0;
     return `<tr data-pitcher="${esc(x["投手"])}" class="${cur ? "cur" : ""} ${keep[i] ? "" : "more-row"}">
       <td class="ncell" title="樣本 ${x["樣本球數"]} 球"><span class="role">${cur ? "場上" : "牛棚"}</span>${cur?'':comparisonCircle(R,"pen",x["投手"])}${officialPlayerLink(x["投手"])} ${handChip(x["投"] || "U")}${best ? `<span class="best">估計較佳</span>` : ""}${rowDetailButton(x["投手"])}
-        <div class="parts">${cur ? `本場已投 ${x["用球數"] ?? "—"} 球` : "未登板"}</div>${reasonsHtml(pitcherReasons(x, R))}<div class="row-tools">${playerNotesDisclosure(R,x["投手"])}${mobileRowDetails(x,true)}</div></td>
+        <div class="parts">${cur ? `本場已投 ${x["用球數"] ?? "—"} 球` : "未登板"}</div>${reasonsHtml(pitcherReasons(x, R))}<div class="row-tools">${rowEvidence(R,x,"pen")}</div></td>
       <td class="evaluation-score">${scoreBadge(x["價值分數"], '對上後續打者的比較池百分位')}</td>
       <td class="evaluation-value"><span class="mobile-value-label">${cur?'現任基準':'相對現任'}</span><div class="vcell"><span class="vnum num ${cls(x["守方勝率增減"], 0.02)}">${cur ? "基準" : deltaMarkup(x["守方勝率增減"])}</span>${dbar(x["守方勝率增減"], 0, scale)}</div></td>
       <td class="evaluation-warning">${x["疲勞"] === "-" ? `<span class="mut">—</span>` : `<span class="chip c-中">${esc(x["疲勞"])}</span>`}</td></tr>`;
