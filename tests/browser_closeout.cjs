@@ -7,6 +7,12 @@ const name = process.env.BASEBALL_QA_BROWSER || 'chromium';
 const width = Number(process.env.BASEBALL_QA_WIDTH || 720);
 const replay = new URL('?replay=2026-10-04&game=2026-251&pa=2026-251-a000&decision=pen', base).href;
 
+// 手機與平板寬度預設收起候選名單（只留今日勾選摘要），操作名單前先展開，與使用者的步驟相同
+async function openCandidateEditor(page, id) {
+  const editor = page.locator(id);
+  if (!(await editor.evaluate(node => node.open))) await editor.locator(':scope > summary').click();
+}
+
 async function assertFits(page) {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
 }
@@ -127,6 +133,7 @@ async function evaluation(page) {
     const player=roster.hitters.find(h=>h.name!==due&&!h.catcher);
     return {id:player.name,label:playerText(player.name)};
   });
+  await openCandidateEditor(page, '#benchEditor');
   await page.locator('#benchNone').press('Enter');
   await page.locator('#benchFilter').fill(label);
   await page.locator(`#benchList input[value="${id}"]`).press('Space');
@@ -202,6 +209,7 @@ async function evaluation(page) {
   await evaluate.press('Enter');
   await result.locator('.result-scope').waitFor();
   assert.match(await result.innerText(), /後續 3 棒/);
+  await openCandidateEditor(page, '#penEditor');
   await page.locator('#penNone').press('Enter');
   assert.equal(await result.isVisible(), false);
   const team = page.locator('#myTeam');
@@ -454,6 +462,7 @@ async function pinchHitFielding(browser) {
     await page.locator('.feature-nav [data-page=evaluation]').click();
     const catcher=await page.evaluate(club=>LineupBoard.current(club).slots.find(slot=>slot.pos==='C').name,club);
     await page.locator('#dueBatter').selectOption(catcher);
+    await openCandidateEditor(page, '#benchEditor');
     await page.locator('#benchAll').click();
     await page.locator('#evalBtn:enabled').click();
     await page.locator('#resultBody .evaluation-table').waitFor();
@@ -461,7 +470,7 @@ async function pinchHitFielding(browser) {
     assert.ok(candidate,'confirmed catcher-replacement case');
     const toggle=page.locator('[data-rows-toggle=ph]');
     if(await toggle.isVisible())await toggle.click();
-    const preview=page.locator(`[data-batter="${candidate}"] .pinch-hit-preview`);
+    const preview=page.locator(`[data-batter="${candidate}"] .row-evidence`);
     await preview.locator('summary').click();
     await preview.getByText(/承接原棒次/).waitFor();
     assert.equal(await preview.locator('button').count(),0);

@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#172554">
-<link rel="stylesheet" href="style.css?v=merge-all-20261213">
+<link rel="stylesheet" href="style.css?v=plan-20261218">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%231e40af'/><path d='M9 9c4 4 4 10 0 14M23 9c-4 4-4 10 0 14' stroke='white' stroke-width='2' fill='none'/></svg>">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
@@ -207,10 +207,12 @@
               <label class="f" data-icon="users" id="benchLabel">板凳候選</label>
               <div id="benchAvailability" class="today-availability" aria-live="polite"></div>
               <details id="benchEligibility" class="candidate-eligibility" hidden></details>
+              <details id="benchEditor" class="candidate-editor"><summary>調整候選名單</summary>
               <label class="f search-label" for="benchFilter">搜尋板凳球員</label><input type="search" id="benchFilter" placeholder="姓名或 2026 背號…">
               <button type="button" class="link bench-toggle-all" id="benchToggleAll">全部展開</button>
               <div class="checklist" id="benchList" role="group" aria-labelledby="benchLabel" style="margin-top:6px"></div>
               <div class="mini-actions"><button type="button" class="link" id="benchAll" aria-label="全選所有板凳球員">全選</button><button type="button" class="link" id="benchNone" aria-label="清除所有板凳球員">清除</button></div>
+              </details>
             </div>
           </div>
 
@@ -234,12 +236,14 @@
               <label class="f" data-icon="users" id="penLabel">牛棚候選</label>
               <div id="penAvailability" class="today-availability" aria-live="polite"></div>
               <details id="penEligibility" class="candidate-eligibility" hidden></details>
+              <details id="penEditor" class="candidate-editor"><summary>調整候選名單</summary>
               <label class="f search-label" for="penFilter">搜尋牛棚投手</label><input type="search" id="penFilter" placeholder="姓名或 2026 背號…">
               <div id="pitcherGroups"></div>
               <button type="button" class="link bench-toggle-all" id="penToggleAll" aria-controls="penList" aria-expanded="false">全部展開</button>
               <p id="penSearchStatus" class="mut hidden" role="status"></p>
               <div class="checklist" id="penList" role="group" aria-labelledby="penLabel" hidden></div>
               <div class="mini-actions"><button type="button" class="link" id="penAll" aria-label="全選牛棚投手"><svg class="ui-icon" aria-hidden="true"><use href="#icon-check"/></svg>全選</button><button type="button" class="link" id="penNone" aria-label="清除選取的牛棚投手"><svg class="ui-icon" aria-hidden="true"><use href="#icon-clear"/></svg>清除選取</button></div>
+              </details>
               <details id="bullpenCapacity" class="capacity-planner"></details>
             </div>
           </div>
@@ -284,8 +288,10 @@
 
   <section id="result" tabindex="-1" aria-labelledby="resultHeading">
     <div class="result-heading">
-      <h2 id="resultHeading">評估結果</h2>
-      <a class="result-return" href="#workspace">調整情境 <span aria-hidden="true">↑</span></a>
+      <div class="result-heading-main"><h2 id="resultHeading">評估結果</h2><p id="resultSituation" class="result-situation" hidden></p></div>
+      <p id="resultVerdictMini" class="result-verdict-mini" hidden></p>
+      <a class="result-return" href="#workspace">調整<span class="sr-only">情境</span> <span aria-hidden="true">↑</span></a>
+      <nav id="resultSections" class="result-sections" aria-label="結果分段" hidden><a href="#resultVerdict">結論</a><a href="#evaluationSection">候選</a><a href="#candidateCompare">比較</a><a href="#matchupDetails">對決</a></nav>
     </div>
     <div class="card empty" id="emptyState">
       <div id="customEmptyGuide">
@@ -307,6 +313,7 @@
     </div>
     <p id="resultAnnounce" class="sr-only" role="status" aria-live="polite"></p>
     <div id="resultBody" class="hidden"></div>
+    <nav id="resultActions" class="result-actions" aria-label="結果操作" hidden><a href="#workspace" class="result-actions-adjust">調整情境</a><a href="#candidateCompare" class="result-actions-compare">比較（<span id="resultActionsCount" class="num">0／4</span>）</a></nav>
   </section>
 </main>
 
@@ -334,7 +341,7 @@
 <script src="api.js?v=20261212"></script>
 <script src="replay-ui.js?v=20261212"></script>
 <script src="player-ui.js?v=20261212"></script>
-<script src="evaluation-ui.js?v=20261212"></script>
-<script src="app.js?v=merge-all-20261213"></script>
+<script src="evaluation-ui.js?v=plan-20261218"></script>
+<script src="app.js?v=plan-20261218"></script>
 </body>
 </html>

@@ -6,6 +6,12 @@ const playwright=require(process.env.PLAYWRIGHT_PACKAGE||'playwright');
 const base=process.env.BASEBALL_QA_URL||'http://127.0.0.1:8052/';
 const catalog=JSON.parse(fs.readFileSync(path.join(__dirname,'../docs/data/replay/dates.json'),'utf8'));
 
+// 手機與平板寬度預設收起候選名單（只留今日勾選摘要），操作名單前先展開，與使用者的步驟相同
+async function openCandidateEditor(page, id) {
+  const editor = page.locator(id);
+  if (!(await editor.evaluate(node => node.open))) await editor.locator(':scope > summary').click();
+}
+
 async function checkCatalogRetry(browser) {
   const page=await browser.newPage({viewport:{width:390,height:880}});
   const april=catalog.days.find(row=>row.date==='2026-04-01');
@@ -373,6 +379,7 @@ async function check(browser,width) {
     assert.equal(await calculate.isEnabled(),true,'undo restores the matching saved worksheet');
     await choose();
     await page.locator('#lineupChanges [data-page=evaluation]').click();
+    await openCandidateEditor(page, '#penEditor');
     await page.locator('#penAll').click();
     const out=page.locator(`#penList input[value="${incumbent}"]`);
     assert.equal(await field.locator(`option[value="${incumbent}"]`).isDisabled(),true,'an exited pitcher cannot be selected as the incumbent');
