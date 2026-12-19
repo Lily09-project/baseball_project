@@ -236,7 +236,7 @@ async function applySituation(sit, quiet = false) {
 const DEMO = { view: 'offense', myTeam: '統一7-ELEVEn獅', oppTeam: '富邦悍將', inning: 8, half: 'away', outs: 1, bases: 2,
   myScore: 1, oppScore: 2, pitcher: '魔力藍', batter: '林佳緯' };
 function demoFeedback(message = '') {
-  $('#demoStatus').textContent = message || '8 局上・統一 1：2 富邦・一出局，二壘有人';
+  $('#demoStatus').textContent = message;
   const preview = $('#demoPreviewStatus');
   if (preview) preview.textContent = message;
 }
